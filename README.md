@@ -37,18 +37,26 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 
 > Notes: package names may vary depending on your repos/AUR setup (especially `quickshell` and `hyprland` builds).
 
-## Install
+## Setup
 
 ```bash
 git clone <your-repo-url> ~/halo-shell
 cd ~/halo-shell
-./install.sh
+./setup.sh
 ```
 
-The installer will:
-- back up existing config targets to `~/.config/halo-shell-backups/<timestamp>/`
-- symlink configs into `~/.config/`
-- optionally install missing dependencies with `pacman` (prompted)
+The setup script provides 3 options:
+- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, and symlink configs into `~/.config/`
+- **Update** — pull latest changes and re-apply symlinks
+- **Uninstall** — remove Halo Shell symlinks (restores backups when found)
+
+You can also run commands directly:
+
+```bash
+./setup.sh install
+./setup.sh update
+./setup.sh uninstall
+```
 
 ## Keybinds (main)
 

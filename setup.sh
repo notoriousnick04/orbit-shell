@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+BACKUP_ROOT="$CONFIG_DIR/halo-shell-backups"
+BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)"
+
+DEPS=(
+  hyprland
+  quickshell
+  kitty
+  fastfetch
+  pipewire
+  wireplumber
+  networkmanager
+  bluez
+  bluez-utils
+  brightnessctl
+  playerctl
+  polkit
+  ttf-jetbrains-mono-nerd
+)
+
+LINKS=(
+  "$REPO_DIR/.config/hypr:$CONFIG_DIR/hypr"
+  "$REPO_DIR/.config/kitty:$CONFIG_DIR/kitty"
+  "$REPO_DIR/.config/fastfetch:$CONFIG_DIR/fastfetch"
+  "$REPO_DIR/.config/quickshell/island:$CONFIG_DIR/quickshell/island"
+  "$REPO_DIR/.config/quickshell/wallpaper:$CONFIG_DIR/quickshell/wallpaper"
+)
+
+info() { printf '\033[1;34m[info]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*"; }
+ok()   { printf '\033[1;32m[ok]\033[0m %s\n' "$*"; }
+err()  { printf '\033[1;31m[err]\033[0m %s\n' "$*"; }
+
+backup_and_link() {
+  local src="$1"
+  local dst="$2"
+
+  mkdir -p "$(dirname "$dst")"
+
+  if [ -L "$dst" ]; then
+    local current
+    current="$(readlink -f "$dst")"
+    if [ "$current" = "$(readlink -f "$src")" ]; then
+      ok "Already linked: $dst"
+      return
+    fi
+  fi
+
+  if [ -e "$dst" ] || [ -L "$dst" ]; then
+    mkdir -p "$BACKUP_DIR"
+    mv "$dst" "$BACKUP_DIR/"
+    info "Backed up $(basename "$dst") -> $BACKUP_DIR/"
+  fi
+
+  ln -s "$src" "$dst"
+  ok "Linked $dst -> $src"
+}
+
+install_deps() {
+  if ! command -v pacman >/dev/null 2>&1; then
+    warn "pacman not found. Skipping dependency install (install dependencies manually)."
+    return
+  fi
+
+  info "Dependency packages (Arch): ${DEPS[*]}"
+  printf "Install missing dependencies with pacman now? [y/N] "
+  read -r ans
+  if [[ ! "$ans" =~ ^[Yy]$ ]]; then
+    warn "Skipping dependency installation."
+    return
+  fi
+
+  info "Running: sudo pacman -S --needed ${DEPS[*]}"
+  sudo pacman -S --needed "${DEPS[@]}" || warn "Some packages failed to install. Check package names/AUR packages (e.g. quickshell/hyprland build) and install manually."
+}
+
+do_install() {
+  info "Halo Shell install"
+  info "Repo: $REPO_DIR"
+  install_deps
+  mkdir -p "$CONFIG_DIR/quickshell" "$HOME/Pictures/Wallpapers"
+
+  for pair in "${LINKS[@]}"; do
+    local src="${pair%%:*}"
+    local dst="${pair##*:}"
+    backup_and_link "$src" "$dst"
+  done
+
+  ok "Install complete."
+  echo
+  info "Next steps:"
+  echo "  1. Put wallpapers in ~/Pictures/Wallpapers"
+  echo "  2. Start/reload Hyprland"
+  echo "  3. Quickshell island autostarts from hyprland.lua (quickshell -c island)"
+}
+
+do_update() {
+  info "Halo Shell update"
+  info "Repo: $REPO_DIR"
+
+  if command -v git >/dev/null 2>&1 && [ -d "$REPO_DIR/.git" ]; then
+    info "Pulling latest changes..."
+    git -C "$REPO_DIR" pull --ff-only || warn "git pull failed (you may have local changes). Resolve manually, then rerun update."
+  else
+    warn "Not a git repo; skipping git pull."
+  fi
+
+  mkdir -p "$CONFIG_DIR/quickshell" "$HOME/Pictures/Wallpapers"
+  for pair in "${LINKS[@]}"; do
+    local src="${pair%%:*}"
+    local dst="${pair##*:}"
+    backup_and_link "$src" "$dst"
+  done
+
+  ok "Update complete."
+  info "Reload Hyprland and restart Quickshell if needed:"
+  echo "  hyprctl reload"
+  echo "  pkill -f 'quickshell -c island'; quickshell -c island &"
+}
+
+restore_backup_if_available() {
+  local dst="$1"
+  local name
+  name="$(basename "$dst")"
+
+  if [ ! -d "$BACKUP_ROOT" ]; then
+    return 1
+  fi
+
+  local latest
+  latest="$(find "$BACKUP_ROOT" -mindepth 2 -maxdepth 2 -name "$name" -print0 2>/dev/null | xargs -0 ls -td 2>/dev/null | head -n1 || true)"
+  if [ -n "$latest" ] && [ -e "$latest" ]; then
+    mv "$latest" "$dst"
+    ok "Restored backup for $name from $latest"
+    return 0
+  fi
+  return 1
+}
+
+do_uninstall() {
+  info "Halo Shell uninstall"
+  info "Repo: $REPO_DIR"
+  printf "This will remove Halo Shell symlinks from ~/.config. Continue? [y/N] "
+  read -r ans
+  if [[ ! "$ans" =~ ^[Yy]$ ]]; then
+    warn "Uninstall cancelled."
+    return
+  fi
+
+  for pair in "${LINKS[@]}"; do
+    local src="${pair%%:*}"
+    local dst="${pair##*:}"
+
+    if [ -L "$dst" ]; then
+      local current
+      current="$(readlink -f "$dst")"
+      if [ "$current" = "$(readlink -f "$src")" ]; then
+        rm "$dst"
+        ok "Removed symlink: $dst"
+        if restore_backup_if_available "$dst"; then
+          :
+        else
+          warn "No backup found to restore for $dst"
+        fi
+      else
+        warn "Skipping $dst (symlink points somewhere else)"
+      fi
+    elif [ -e "$dst" ]; then
+      warn "Skipping $dst (not a symlink)"
+    else
+      info "Not present: $dst"
+    fi
+  done
+
+  ok "Uninstall complete."
+  warn "If Halo Shell is running, restart/reload Hyprland or stop Quickshell manually."
+}
+
+show_menu() {
+  echo "Halo Shell setup"
+  echo "1) Install"
+  echo "2) Update"
+  echo "3) Uninstall"
+  echo "4) Exit"
+  printf "Choose an option [1-4]: "
+  read -r choice
+  case "$choice" in
+    1) do_install ;;
+    2) do_update ;;
+    3) do_uninstall ;;
+    4) exit 0 ;;
+    *) err "Invalid option"; exit 1 ;;
+  esac
+}
+
+usage() {
+  cat <<EOF
+Usage: ./setup.sh [install|update|uninstall]
+
+Options:
+  install     Install dependencies (optional) and symlink configs
+  update      Pull latest changes and re-apply symlinks
+  uninstall   Remove Halo Shell symlinks (restores backups when found)
+EOF
+}
+
+main() {
+  local cmd="${1:-}"
+  case "$cmd" in
+    install) do_install ;;
+    update) do_update ;;
+    uninstall) do_uninstall ;;
+    -h|--help|help) usage ;;
+    "") show_menu ;;
+    *) err "Unknown command: $cmd"; usage; exit 1 ;;
+  esac
+}
+
+main "$@"
