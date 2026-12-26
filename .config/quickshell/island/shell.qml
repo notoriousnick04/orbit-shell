@@ -63,7 +63,8 @@ ShellRoot {
     property bool settingsOpen: false
     property bool polkitOpen: false
     property bool keybindsOpen: false
-    property bool panelOpen: launcherOpen || wallpaperPickerOpen || settingsOpen || polkitOpen || keybindsOpen
+    property bool powerOpen: false
+    property bool panelOpen: launcherOpen || wallpaperPickerOpen || settingsOpen || polkitOpen || keybindsOpen || powerOpen
     property bool panelWindowMode: false
     property bool hoverExpanded: false
     property bool expanded: panelOpen
@@ -202,6 +203,7 @@ ShellRoot {
         wallpaperPickerOpen = false
         settingsOpen = false
         keybindsOpen = false
+        powerOpen = false
         searchText = ""
         selectedIndex = 0
         root.polkitOpen = true
@@ -269,6 +271,7 @@ ShellRoot {
         wallpaperPickerOpen = false
         settingsOpen = false
         keybindsOpen = false
+        powerOpen = false
         if (polkitOpen) closePolkit(true)
         polkitOpen = false
         searchText = ""
@@ -279,6 +282,7 @@ ShellRoot {
         wallpaperPickerOpen = false
         settingsOpen = false
         keybindsOpen = false
+        powerOpen = false
         searchText = ""
         selectedIndex = 0
         launcherOpen = true
@@ -300,6 +304,7 @@ ShellRoot {
         launcherOpen = false
         settingsOpen = false
         keybindsOpen = false
+        powerOpen = false
         searchText = ""
         wallpaperPickerOpen = true
         wallpaperIndex = Math.max(0, wallpaperFiles.indexOf(wallpaperPath))
@@ -316,6 +321,7 @@ ShellRoot {
         launcherOpen = false
         wallpaperPickerOpen = false
         keybindsOpen = false
+        powerOpen = false
         searchText = ""
         settingsOpen = true
         settingsFocus = "sidebar"
@@ -328,6 +334,7 @@ ShellRoot {
         launcherOpen = false
         wallpaperPickerOpen = false
         settingsOpen = false
+        powerOpen = false
         if (polkitOpen) closePolkit(true)
         polkitOpen = false
         keybindsOpen = true
@@ -336,6 +343,21 @@ ShellRoot {
     function toggleKeybinds() {
         if (keybindsOpen) closeKeybinds()
         else openKeybinds()
+    }
+
+    function openPowerMenu() {
+        launcherOpen = false
+        wallpaperPickerOpen = false
+        settingsOpen = false
+        keybindsOpen = false
+        if (polkitOpen) closePolkit(true)
+        polkitOpen = false
+        powerOpen = true
+    }
+    function closePowerMenu() { powerOpen = false }
+    function togglePowerMenu() {
+        if (powerOpen) closePowerMenu()
+        else openPowerMenu()
     }
     function toggleSettings() {
         if (settingsOpen) closeSettings()
@@ -476,6 +498,9 @@ ShellRoot {
         function toggleKeybinds(): void { root.toggleKeybinds() }
         function openKeybinds(): void { root.openKeybinds() }
         function closeKeybinds(): void { root.closeKeybinds() }
+        function togglePowerMenu(): void { root.togglePowerMenu() }
+        function openPowerMenu(): void { root.openPowerMenu() }
+        function closePowerMenu(): void { root.closePowerMenu() }
         function volumeUp(): void { root.bumpVolume("5%+") }
         function volumeDown(): void { root.bumpVolume("5%-") }
         function volumeMute(): void { root.toggleMute() }
@@ -821,8 +846,8 @@ ShellRoot {
             border.width: root.mediaPlaying ? 2 : 1
             clip: true
 
-            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (pickerCol.implicitHeight + 28) : (root.launcherOpen ? (launcherCol.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36)))))
-            implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.hoverExpanded ? (root.mediaActive ? 430 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132)))))))
+            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (pickerCol.implicitHeight + 28) : (root.launcherOpen ? (launcherCol.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 120 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
+            implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 430 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
             Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1506,6 +1531,75 @@ ShellRoot {
                 }
             }
 
+            // Power menu
+            Column {
+                id: powerCol
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 12
+                visible: root.powerOpen
+                opacity: powerShown ? 1 : 0
+                property bool powerShown: false
+                property int powerIndex: 0
+                property var actions: [
+                    { label: "Suspend", icon: "󰤄", cmd: "systemctl suspend" },
+                    { label: "Reboot", icon: "󰜉", cmd: "systemctl reboot" },
+                    { label: "Shutdown", icon: "⏻", cmd: "systemctl poweroff" },
+                    { label: "Logout", icon: "󰍃", cmd: "hyprctl dispatch exit" }
+                ]
+                focus: root.powerOpen
+                Keys.onEscapePressed: root.closePowerMenu()
+                Keys.onLeftPressed: powerIndex = Math.max(0, powerIndex - 1)
+                Keys.onRightPressed: powerIndex = Math.min(actions.length - 1, powerIndex + 1)
+                Keys.onReturnPressed: { root.runCmd(actions[powerIndex].cmd); root.closePowerMenu() }
+                onVisibleChanged: {
+                    if (visible) { forceActiveFocus(); powerShowTimer.restart(); powerIndex = 0 }
+                    else { powerShown = false; powerShowTimer.stop() }
+                }
+                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                Timer { id: powerShowTimer; interval: 150; repeat: false; onTriggered: powerCol.powerShown = true }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 8
+                    Text { text: "⏻"; color: root.accentColor; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
+                    Text { text: "Power"; color: "#f5f5f7"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Text { text: "Esc to close"; color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 12
+                    Repeater {
+                        model: powerCol.actions
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            width: 86
+                            height: 62
+                            radius: 14
+                            color: powerCol.powerIndex === index ? "#2a2f2b" : (powerMa.containsMouse ? "#232327" : "#1a1a1f")
+                            border.width: 1
+                            border.color: powerCol.powerIndex === index ? root.accentColor : "#2f2f36"
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.icon; color: powerCol.powerIndex === index ? root.accentColor : "#e6e6ea"; font.pixelSize: 18; font.family: "JetBrainsMono Nerd Font" }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
+                            }
+                            MouseArea {
+                                id: powerMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onEntered: powerCol.powerIndex = index
+                                onClicked: { root.runCmd(modelData.cmd); root.closePowerMenu() }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Keybinds
             ColumnLayout {
                 id: keybindsCol
@@ -1564,7 +1658,8 @@ ShellRoot {
                                 { keys: "Super + 1..0", desc: "Switch workspace" },
                                 { keys: "Super + Shift + 1..0", desc: "Move window to workspace" },
                                 { keys: "Super + Mouse Wheel", desc: "Workspace scroll" },
-                                { keys: "Super + M", desc: "Exit / shutdown menu" }
+                                { keys: "Super + M", desc: "Exit / shutdown menu" },
+                                { keys: "Power Button", desc: "Toggle power menu" }
                             ]
                             delegate: Rectangle {
                                 required property var modelData

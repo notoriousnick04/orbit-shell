@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
-BACKUP_ROOT="$CONFIG_DIR/halo-shell-backups"
+BACKUP_ROOT="$CONFIG_DIR/orbit-shell-backups"
 BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)"
 
 DEPS=(

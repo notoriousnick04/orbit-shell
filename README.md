@@ -40,8 +40,8 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 ## Setup
 
 ```bash
-git clone <your-repo-url> ~/halo-shell
-cd ~/halo-shell
+git clone <your-repo-url> ~/orbit-shell
+cd ~/orbit-shell
 ./setup.sh
 ```
 

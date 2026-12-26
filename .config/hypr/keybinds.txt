@@ -32,3 +32,4 @@ Media / System
   XF86MonBrightnessDown      Brightness down
   XF86AudioNext/Play/Pause   Media controls
   Super + M                  Exit / shutdown menu
+  Power Button               Toggle power menu
