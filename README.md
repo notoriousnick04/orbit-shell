@@ -61,7 +61,7 @@ You can also run commands directly:
 ## Keybinds (main)
 
 - `Super + Enter` — terminal (kitty)
-- `Super + Shift + Enter` — browser (brave)
+- `Super + Shift + Enter` — browser (default)
 - `Super + Super_L` (double-tap Super) — toggle launcher
 - `Super + Shift + W` — toggle wallpaper picker
 - `Super + Shift + S` — toggle settings

@@ -2,7 +2,7 @@ HALO SHELL KEYBINDS
 
 Apps
   Super + Enter              Terminal (kitty)
-  Super + Shift + Enter      Browser (Brave)
+  Super + Shift + Enter      Browser (default)
 
 Island / Quickshell
   Super (double tap)         Toggle launcher

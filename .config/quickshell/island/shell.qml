@@ -91,12 +91,19 @@ ShellRoot {
     property string wallpaperPath: ""
     property var wallpaperFiles: []
     property int wallpaperIndex: 0
-    property string settingsSection: "network" // network, bluetooth, appearance
+    property string settingsSection: "network" // network, bluetooth, appearance, defaults
     property string settingsFocus: "sidebar" // sidebar, content
     property int settingsSideIndex: 0
     property int settingsNetIndex: 0
     property int settingsBtIndex: 0
-    property var settingsSections: ["network", "bluetooth", "appearance"]
+    property string defaultBrowser: "..."
+    property string defaultFileManager: "..."
+    property string selectedBrowser: ""
+    property string selectedFileManager: ""
+    property var browserOptions: []
+    property var fileManagerOptions: []
+    property int defaultsIndex: 0
+    property var settingsSections: ["network", "bluetooth", "appearance", "defaults"]
 
     property string polkitPassword: ""
     property string polkitMessage: ""
@@ -350,7 +357,12 @@ ShellRoot {
         closeWallpaperPicker()
     }
 
+    function shellQuote(s) {
+        return "'" + String(s).replace(/'/g, "'\''") + "'"
+    }
+
     function runCmd(cmd) {
+        settingsCmd.running = false
         settingsCmd.command = ["sh", "-c", cmd]
         settingsCmd.running = true
     }
@@ -359,7 +371,35 @@ ShellRoot {
     function refreshBt() { btStatusProc.running = true; btListProc.running = true }
     function refreshBrightness() { brightnessProc.running = true }
     function refreshSound() { volumeProc.running = true }
-    function refreshQuickSettings() { refreshWifi(); refreshBt(); refreshBrightness(); refreshSound() }
+    function refreshDefaults() { defaultAppsProc.running = true }
+    function cycleDefault(dir) {
+        var opts = []
+        var current = ""
+        var kind = root.defaultsIndex
+        if (kind === 0) { opts = root.browserOptions; current = root.selectedBrowser || root.defaultBrowser }
+        else { opts = root.fileManagerOptions; current = root.selectedFileManager || root.defaultFileManager }
+        if (!opts || opts.length === 0) return
+        var idx = opts.indexOf(current)
+        if (idx < 0) idx = 0
+        idx = (idx + dir + opts.length) % opts.length
+        var val = opts[idx]
+        if (kind === 0) root.selectedBrowser = val
+        else root.selectedFileManager = val
+    }
+    function applyDefault() {
+        var kind = root.defaultsIndex
+        if (kind === 0) {
+            var val = root.selectedBrowser || root.defaultBrowser
+            if (!val || val === "...") return
+            root.runCmd("xdg-settings set default-web-browser " + shellQuote(val))
+        } else {
+            var val2 = root.selectedFileManager || root.defaultFileManager
+            if (!val2 || val2 === "...") return
+            root.runCmd("xdg-mime default " + shellQuote(val2) + " inode/directory application/x-gnome-saved-search")
+        }
+        defaultsRefreshTimer.restart()
+    }
+    function refreshQuickSettings() { refreshWifi(); refreshBt(); refreshBrightness(); refreshSound(); refreshDefaults() }
 
     function bumpVolume(dir) {
         var cur = parseInt(root.volumeText) || 0
@@ -444,9 +484,35 @@ ShellRoot {
     }
 
     Process { id: settingsCmd; command: ["sh", "-c", "true"] }
+    Process {
+        id: defaultAppsProc
+        command: ["sh", "-c", "echo BROWSER=$(xdg-settings get default-web-browser 2>/dev/null); echo FILEMAN=$(xdg-mime query default inode/directory 2>/dev/null); echo BROWSERS=$(grep -l 'x-scheme-handler/https' /usr/share/applications/*.desktop 2>/dev/null | xargs -r -n1 basename | sort -u | tr '\\n' ',' ); echo FILEMANS=$(grep -l 'inode/directory' /usr/share/applications/*.desktop 2>/dev/null | xargs -r -n1 basename | sort -u | tr '\\n' ',')"]
+        property var lines: []
+        stdout: SplitParser { onRead: function(line) { defaultAppsProc.lines.push(line.trim()) } }
+        onRunningChanged: {
+            if (running) { lines = [] }
+            else {
+                var browsers = []
+                var filemans = []
+                for (var i=0;i<lines.length;i++) {
+                    var l = lines[i]
+                    if (l.indexOf("BROWSER=") === 0) root.defaultBrowser = l.slice(8) || "Not set"
+                    if (l.indexOf("FILEMAN=") === 0) root.defaultFileManager = l.slice(8) || "Not set"
+                    if (l.indexOf("BROWSERS=") === 0) browsers = l.slice(9).split(",").map(function(x){ return x.trim() }).filter(function(x){ return x !== "" })
+                    if (l.indexOf("FILEMANS=") === 0) filemans = l.slice(9).split(",").map(function(x){ return x.trim() }).filter(function(x){ return x !== "" })
+                }
+                root.browserOptions = browsers
+                root.fileManagerOptions = filemans
+                if (root.selectedBrowser === "" || browsers.indexOf(root.selectedBrowser) === -1) root.selectedBrowser = root.defaultBrowser
+                if (root.selectedFileManager === "" || filemans.indexOf(root.selectedFileManager) === -1) root.selectedFileManager = root.defaultFileManager
+            }
+        }
+    }
+
     Timer { id: wifiRefreshTimer; interval: 1500; repeat: false; onTriggered: root.refreshWifi() }
     Timer { id: wifiRefreshTimer2; interval: 4000; repeat: false; onTriggered: root.refreshWifi() }
     Timer { id: btRefreshTimer; interval: 1500; repeat: false; onTriggered: root.refreshBt() }
+    Timer { id: defaultsRefreshTimer; interval: 400; repeat: false; onTriggered: root.refreshDefaults() }
     Timer { id: osdHideTimer; interval: 1500; repeat: false; onTriggered: root.osdVisible = false }
     Timer {
         id: volumeApplyTimer; interval: 60; repeat: false
@@ -1484,7 +1550,8 @@ ShellRoot {
                         Repeater {
                             model: [
                                 { keys: "Super + Enter", desc: "Terminal (kitty)" },
-                                { keys: "Super + Shift + Enter", desc: "Browser (Brave)" },
+                                { keys: "Super + Shift + Enter", desc: "Browser (default)" },
+                                { keys: "Super + E", desc: "File manager" },
                                 { keys: "Super (double tap)", desc: "Toggle launcher" },
                                 { keys: "Super + Shift + W", desc: "Toggle wallpaper picker" },
                                 { keys: "Super + Shift + S", desc: "Toggle settings" },
@@ -1682,10 +1749,12 @@ ShellRoot {
                 }
                 Keys.onLeftPressed: {
                     if (root.settingsFocus === "sidebar") return
+                    if (root.settingsSection === "defaults") { root.cycleDefault(-1); return }
                     root.settingsFocus = "sidebar"
                 }
                 Keys.onRightPressed: {
                     if (root.settingsFocus === "sidebar") { root.settingsFocus = "content"; return }
+                    if (root.settingsSection === "defaults") { root.cycleDefault(1); return }
                 }
                 Keys.onTabPressed: {
                     if (root.settingsFocus === "sidebar") { root.settingsFocus = "content" }
@@ -1700,6 +1769,7 @@ ShellRoot {
                     }
                     if (root.settingsSection === "network") root.settingsNetIndex = Math.max(0, root.settingsNetIndex - 1)
                     else if (root.settingsSection === "bluetooth") root.settingsBtIndex = Math.max(0, root.settingsBtIndex - 1)
+                    else if (root.settingsSection === "defaults") root.defaultsIndex = Math.max(0, root.defaultsIndex - 1)
                 }
                 Keys.onDownPressed: {
                     if (root.settingsFocus === "sidebar") {
@@ -1710,6 +1780,7 @@ ShellRoot {
                     }
                     if (root.settingsSection === "network") root.settingsNetIndex = Math.min(Math.max(0, root.wifiNetworks.length - 1), root.settingsNetIndex + 1)
                     else if (root.settingsSection === "bluetooth") root.settingsBtIndex = Math.min(Math.max(0, root.btDevices.length - 1), root.settingsBtIndex + 1)
+                    else if (root.settingsSection === "defaults") root.defaultsIndex = Math.min(1, root.defaultsIndex + 1)
                 }
                 Keys.onReturnPressed: {
                     if (root.settingsFocus === "sidebar") { root.settingsFocus = "content"; return }
@@ -1729,12 +1800,15 @@ ShellRoot {
                         }
                     } else if (root.settingsSection === "appearance") {
                         root.openWallpaperPicker()
+                    } else if (root.settingsSection === "defaults") {
+                        root.applyDefault()
                     }
                 }
                 Keys.onSpacePressed: {
                     if (root.settingsFocus === "sidebar") { root.settingsFocus = "content"; return }
                     if (root.settingsSection === "network") { root.wifiEnabled = !root.wifiEnabled; root.runCmd("nmcli radio wifi " + (root.wifiEnabled ? "on" : "off")); wifiRefreshTimer.restart() }
                     else if (root.settingsSection === "bluetooth") { root.btEnabled = !root.btEnabled; root.runCmd("bluetoothctl power " + (root.btEnabled ? "on" : "off")); btRefreshTimer.restart() }
+                    else if (root.settingsSection === "defaults") { root.applyDefault() }
                 }
                 onVisibleChanged: {
                     if (visible) { forceActiveFocus(); settingsShowTimer.restart() }
@@ -1756,7 +1830,8 @@ ShellRoot {
                         model: [
                             { id: "network", icon: "󰤨", label: "Network" },
                             { id: "bluetooth", icon: "󰂯", label: "Bluetooth" },
-                            { id: "appearance", icon: "󰏘", label: "Appearance" }
+                            { id: "appearance", icon: "󰏘", label: "Appearance" },
+                            { id: "defaults", icon: "󰅴", label: "Default Apps" }
                         ]
                         Rectangle {
                             required property var modelData
@@ -1801,6 +1876,7 @@ ShellRoot {
                             text: root.settingsSection === "network" ? "Manage Wi-Fi and connections"
                                   : root.settingsSection === "bluetooth" ? "Pair and manage devices"
 
+                                  : root.settingsSection === "defaults" ? "Choose default applications"
                                   : "Wallpaper and theme"
                             color: "#8a8a92"
                             font.pixelSize: 11
@@ -2033,6 +2109,52 @@ ShellRoot {
                             }
                         }
                         Text { text: "Theme/colors can be expanded next (accent, dark/glass variants)."; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+
+                    // Default Apps
+                    ColumnLayout {
+                        visible: root.settingsSection === "defaults"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: visible ? implicitHeight : 0
+                        spacing: 10
+
+                        Repeater {
+                            model: [
+                                { label: "Browser", icon: "󰈹", value: root.selectedBrowser || root.defaultBrowser, applied: root.defaultBrowser },
+                                { label: "File Manager", icon: "", value: root.selectedFileManager || root.defaultFileManager, applied: root.defaultFileManager }
+                            ]
+                            delegate: Rectangle {
+                                required property var modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                implicitHeight: 52
+                                radius: 10
+                                color: (root.settingsFocus === "content" && root.defaultsIndex === index) ? "#232a27" : "#1a1a1f"
+                                border.width: 1
+                                border.color: (root.settingsFocus === "content" && root.defaultsIndex === index) ? root.accentColor : "#2f2f36"
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                                    Text { text: modelData.icon; color: root.accentColor; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
+                                    Column {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: modelData.label; color: "#e6e6ea"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                                        Text { text: "Applied: " + modelData.applied; color: "#7a7a82"; font.pixelSize: 9; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight; width: parent.width }
+                                    }
+                                    Text { text: "‹"; color: "#8a8a92"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
+                                    Text { text: modelData.value; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight; Layout.preferredWidth: 180; horizontalAlignment: Text.AlignHCenter }
+                                    Text { text: "›"; color: "#8a8a92"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onEntered: root.defaultsIndex = index
+                                    onClicked: { root.defaultsIndex = index; root.settingsFocus = "content"; root.applyDefault() }
+                                }
+                            }
+                        }
+
+                        Text { text: "←/→ to choose · Enter/click to apply. Browser and File Manager use xdg defaults."; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
 
                     Item { Layout.fillHeight: true }

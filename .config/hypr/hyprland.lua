@@ -156,10 +156,11 @@ hl.device({
 ---------------------
 local mainMod = "SUPER"
 local terminal = "kitty"
-local browser  = "brave-origin"
+local browser  = [[sh -c 'gtk-launch "$(xdg-settings get default-web-browser)"']]
 
 hl.bind(mainMod .. " + Return",         hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(browser))
+hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd("xdg-open $HOME"))
 hl.bind(mainMod .. " + Super_L",       hl.dsp.exec_cmd("printf '%s' $(date +%s%3N) > /tmp/.super_launcher_press"))
 hl.bind(mainMod .. " + Super_L",       hl.dsp.exec_cmd([[sh -c 't=$(cat /tmp/.super_launcher_press 2>/dev/null); now=$(date +%s%3N); [ -n "$t" ] && [ $((now-t)) -lt 250 ] && qs -c island ipc call island toggleLauncher']]), { release = true })
 hl.bind(mainMod .. " + SHIFT + W",      hl.dsp.exec_cmd("qs -c island ipc call island toggleWallpaperPicker"))
