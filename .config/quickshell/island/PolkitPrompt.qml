@@ -19,7 +19,7 @@ Column {
 
     Row {
         spacing: 8
-        Text { text: "󰌾"; color: "#f9e2af"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
+        Text { text: "󰌾"; color: shellRoot.accentColor; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
         Text { text: "Authentication required"; color: "#f5f5f7"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
     }
 

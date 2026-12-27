@@ -1199,7 +1199,7 @@ ShellRoot {
                             Row {
                                 id: brightnessRow
                                 property bool shown: false
-                                property string brightnessColor: "#f9e2af"
+                                property string brightnessColor: accentColor
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen && root.hasBrightness) ? 1 : 0
                                 spacing: 6
@@ -1237,7 +1237,7 @@ ShellRoot {
                                 property bool shown: false
                                 property bool connected: root.wifiEnabled && root.wifiSsid !== "Not connected" && root.wifiSsid !== "Wi-Fi off"
                                 property string wifiIcon: !root.wifiEnabled ? "󰤭" : (connected ? "󰤨" : "󰤯")
-                                property string wifiColor: connected ? "#a6e3a1" : "#8a8a90"
+                                property string wifiColor: connected ? accentColor : "#8a8a90"
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen) ? 1 : 0
                                 spacing: 6
