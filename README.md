@@ -5,7 +5,8 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 ## What's included
 
 - **Hyprland** (`.config/hypr/hyprland.lua`) — keybinds, layout, animations, autostart
-- **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications, OSD, polkit prompt)
+- **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications popup, OSD, polkit prompt)
+- **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
 - **Quickshell wallpaper layer** (`.config/quickshell/wallpaper/shell.qml`) — wallpaper background fallback/config
 - **Kitty** (`.config/kitty/kitty.conf`) — dark theme + cursor trail
 - **Fastfetch** (`.config/fastfetch/`) — minimal config + custom logo
@@ -15,8 +16,8 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
-- Settings panel (Wi‑Fi, Bluetooth, Sound, Display, Appearance)
-- Notification popups (Quickshell notification server)
+- Settings panel (Wi‑Fi, Bluetooth, Sound, Display, Appearance — Appearance has an accent color selector with 9 presets, cycle with ←/→ and apply with Enter/Space)
+- Notification popups (top-right; pruned after ~5 s)
 - Media controls (MPRIS)
 - Volume/brightness OSD
 - Polkit authentication prompt (Quickshell polkit agent)
@@ -85,3 +86,15 @@ The picker reads from this folder.
 
 - Quickshell is started by Hyprland as `quickshell -c island`.
 - If you update Qt/packages and Quickshell starts behaving oddly, rebuild/restart Quickshell.
+
+## Accent color (Settings → Appearance)
+
+- Left/Right cycle the accent selection (Green, Mauve, Pink, Blue, Red, Yellow, Orange, Teal, Lavender)
+- Enter/Space applies the selected color to `shellRoot.accentColor`
+- The "Accent color" row shows the current selection as a swatch + hex
+
+## Passwordless sudo (Settings → System → Passwordless sudo)
+
+- Toggling runs `scripts/toggle-sudo.sh`
+- Enabling uses `pkexec`, so the in-shell PolkitPrompt asks for your password
+- Disabling removes `/etc/sudoers.d/99-nopasswd-<user>`
