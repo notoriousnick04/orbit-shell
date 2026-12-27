@@ -3,6 +3,7 @@ HALO SHELL KEYBINDS
 Apps
   Super + Enter              Terminal (kitty)
   Super + Shift + Enter      Browser (default)
+  Super + Shift + A          Open OpenCode
 
 Island / Quickshell
   Super (double tap)         Toggle launcher

@@ -27,6 +27,14 @@ ShellRoot {
         notifications = arr
     }
 
+    NotificationServer {
+        id: notifServer
+        onNotification: function(notification) {
+            notification.tracked = true
+            root.pushNotification(notification)
+        }
+    }
+
     function pruneNotifications() {
         var now = Date.now()
         var arr = []
@@ -34,14 +42,6 @@ ShellRoot {
             if ((now - notifications[i].ts) < 5000) arr.push(notifications[i])
         }
         if (arr.length !== notifications.length) notifications = arr
-    }
-
-    NotificationServer {
-        id: notifServer
-        onNotification: function(notification) {
-            notification.tracked = true
-            root.pushNotification(notification)
-        }
     }
 
     Timer {
@@ -81,6 +81,10 @@ ShellRoot {
     property string batteryIcon: "󰁹"
     property bool hasBattery: false
     property bool batteryCharging: false
+    property bool lowBatteryWarned: false
+    property bool criticalBatteryWarned: false
+    property bool batteryTransitionGuard: false
+    property bool batteryDischarging: false
     property string batteryPath: ""
 
     property string searchText: ""
@@ -92,7 +96,14 @@ ShellRoot {
     property string wallpaperPath: ""
     property var wallpaperFiles: []
     property int wallpaperIndex: 0
-    property string settingsSection: "network" // network, bluetooth, appearance, defaults
+    property bool wallpaperDownloadMode: false
+    property bool passwordlessSudo: false
+    property string wallhavenQuery: ""
+    property var wallhavenResults: []
+    property int wallhavenIndex: 0
+    property bool wallhavenLoading: false
+    property string wallhavenStatus: ""
+    property string settingsSection: "network" // network, bluetooth, appearance, defaults, system
     property string settingsFocus: "sidebar" // sidebar, content
     property int settingsSideIndex: 0
     property int settingsNetIndex: 0
@@ -104,7 +115,19 @@ ShellRoot {
     property var browserOptions: []
     property var fileManagerOptions: []
     property int defaultsIndex: 0
-    property var settingsSections: ["network", "bluetooth", "appearance", "defaults"]
+    property int accentIndex: 0
+    property var accentOptions: [
+        { label: "Green", value: "#a6e3a1" },
+        { label: "Mauve", value: "#cba6f7" },
+        { label: "Pink", value: "#f5c2e7" },
+        { label: "Blue", value: "#89b4fa" },
+        { label: "Red", value: "#f38ba8" },
+        { label: "Yellow", value: "#f9e2af" },
+        { label: "Orange", value: "#fab387" },
+        { label: "Teal", value: "#94e0e4" },
+        { label: "Lavender", value: "#b4befe" }
+    ]
+    property var settingsSections: ["network", "bluetooth", "appearance", "defaults", "system"]
 
     property string polkitPassword: ""
     property string polkitMessage: ""
@@ -169,18 +192,13 @@ ShellRoot {
             if (isActive) root.openPolkit()
             else root.closePolkit(false)
         }
-        onFlowChanged: {
-            root.syncPolkitFlow()
-            if (flow) {
-                // re-sync when flow signals
-            }
-        }
+        onFlowChanged: root.syncPolkitFlow()
     }
 
     Connections {
         target: polkitAgent.flow
         ignoreUnknownSignals: true
-        function onIsResponseRequiredChanged() { root.syncPolkitFlow(); if (polkitAgent.flow && polkitAgent.flow.isResponseRequired) polkitPassInput.forceActiveFocus() }
+        function onIsResponseRequiredChanged() { root.syncPolkitFlow() }
         function onSupplementaryMessageChanged() { root.syncPolkitFlow() }
         function onSupplementaryIsErrorChanged() { root.syncPolkitFlow() }
         function onInputPromptChanged() { root.syncPolkitFlow() }
@@ -211,7 +229,6 @@ ShellRoot {
         root.polkitSupp = ""
         root.polkitSuppError = false
         syncPolkitFlow()
-        polkitPassInput.forceActiveFocus()
     }
 
     function closePolkit(cancel) {
@@ -254,10 +271,10 @@ ShellRoot {
         loadApps()
         var q = searchText.toLowerCase().trim()
         if (q === "") {
-            appResults = allApps.slice(0, 8)
+            appResults = allApps.slice()
         } else {
             var out = []
-            for (var i = 0; i < allApps.length && out.length < 8; i++) {
+            for (var i = 0; i < allApps.length; i++) {
                 var a = allApps[i]
                 if (a.nameLower.indexOf(q) !== -1 || a.genericLower.indexOf(q) !== -1) out.push(a)
             }
@@ -287,13 +304,14 @@ ShellRoot {
         selectedIndex = 0
         launcherOpen = true
         refreshApps()
-        if (appResults.length === 0) launcherRetryTimer.restart()
-        searchInput.forceActiveFocus()
+        launcherRetryTimer.restart()
+        launcherPanel.focusInput()
     }
     function closeLauncher() {
         launcherOpen = false
         searchText = ""
         selectedIndex = 0
+        launcherRetryTimer.stop()
     }
     function toggleLauncher() {
         if (launcherOpen) closeLauncher()
@@ -311,10 +329,53 @@ ShellRoot {
         loadSavedWallpaper.running = true
         loadWallpapers.running = true
     }
-    function closeWallpaperPicker() { wallpaperPickerOpen = false }
+    function closeWallpaperPicker() { wallpaperPickerOpen = false; wallpaperDownloadMode = false; wallhavenQuery = ""; wallhavenResults = []; wallhavenStatus = "" }
     function toggleWallpaperPicker() {
         if (wallpaperPickerOpen) closeWallpaperPicker()
         else openWallpaperPicker()
+    }
+    function openWallpaperDownload() {
+        wallpaperDownloadMode = true
+        wallhavenQuery = ""
+        wallhavenResults = []
+        wallhavenIndex = 0
+        wallhavenStatus = "Type and press Enter to search Wallhaven"
+    }
+    function closeWallpaperDownload() {
+        wallpaperDownloadMode = false
+        wallhavenStatus = ""
+    }
+    function searchWallhaven() {
+        var q = (wallhavenQuery || "").trim()
+        if (q === "") { wallhavenStatus = "Enter a search term"; return }
+        wallhavenLoading = true
+        wallhavenStatus = "Searching..."
+        wallhavenResults = []
+        wallhavenIndex = 0
+        wallhavenSearchCmd.running = false
+        wallhavenSearchCmd.command = ["sh", "-c", "curl -fsSL --get 'https://wallhaven.cc/api/v1/search' --data-urlencode " + shellQuote("q=" + q) + " --data-urlencode 'purity=110' --data-urlencode 'sorting=relevance' --data-urlencode 'atleast=1920x1080' --data-urlencode 'ratios=16x9' --data-urlencode 'page=1' | python3 -c \"import sys,json; d=json.load(sys.stdin); [print((x.get('thumbs',{}).get('small','') or '')+'|'+(x.get('path','') or '')+'|'+(x.get('id','') or '')) for x in d.get('data',[])]\""]
+        wallhavenSearchCmd.running = true
+    }
+    function downloadWallhaven(item) {
+        if (!item) return
+        var parts = String(item).split("|")
+        var full = parts[1] || ""
+        var id = parts[2] || ("wallhaven-" + Date.now())
+        if (full === "") return
+        var ext = full.split(".").pop() || "jpg"
+        var out = wallpaperDir + "/wallhaven-" + id + "." + ext
+        wallhavenLoading = true
+        wallhavenStatus = "Downloading..."
+        wallhavenDownloadCmd.running = false
+        wallhavenDownloadCmd.command = ["sh", "-c", "mkdir -p " + shellQuote(wallpaperDir) + " && curl -fsSL -o " + shellQuote(out) + " " + shellQuote(full) + " && echo " + shellQuote(out)]
+        wallhavenDownloadCmd.running = true
+    }
+
+    function deleteWallpaper(path) {
+        if (!path) return
+        wallpaperDeleteCmd.running = false
+        wallpaperDeleteCmd.command = ["sh", "-c", "rm -f -- " + shellQuote(path)]
+        wallpaperDeleteCmd.running = true
     }
 
     function openSettings() {
@@ -394,6 +455,14 @@ ShellRoot {
     function refreshBrightness() { brightnessProc.running = true }
     function refreshSound() { volumeProc.running = true }
     function refreshDefaults() { defaultAppsProc.running = true }
+    function refreshPasswordlessSudo() { passwordlessSudoProc.running = false; passwordlessSudoProc.command = ["sh", "-c", "sudo -n -l 2>/dev/null | grep -q NOPASSWD && echo on || echo off"]; passwordlessSudoProc.running = true }
+    function togglePasswordlessSudo() {
+        root.pushNotification({ appName: "Orbit", summary: passwordlessSudo ? "Passwordless sudo: disabling…" : "Passwordless sudo: enabling…", body: "Please wait…" })
+        root.runCmd("bash /home/anatolio/orbit-shell/scripts/toggle-sudo.sh")
+        passwordlessSudoRefreshTimer.restart()
+        passwordlessSudoRefreshTimer2.restart()
+        passwordlessSudoRefreshTimer3.restart()
+    }
     function cycleDefault(dir) {
         var opts = []
         var current = ""
@@ -421,7 +490,7 @@ ShellRoot {
         }
         defaultsRefreshTimer.restart()
     }
-    function refreshQuickSettings() { refreshWifi(); refreshBt(); refreshBrightness(); refreshSound(); refreshDefaults() }
+    function refreshQuickSettings() { refreshWifi(); refreshBt(); refreshBrightness(); refreshSound(); refreshDefaults(); refreshPasswordlessSudo() }
 
     function bumpVolume(dir) {
         var cur = parseInt(root.volumeText) || 0
@@ -493,6 +562,7 @@ ShellRoot {
         function openWallpaperPicker(): void { root.openWallpaperPicker() }
         function closeWallpaperPicker(): void { root.closeWallpaperPicker() }
         function toggleSettings(): void { root.toggleSettings() }
+        function togglePasswordlessSudo(): void { root.togglePasswordlessSudo() }
         function openSettings(): void { root.openSettings() }
         function closeSettings(): void { root.closeSettings() }
         function toggleKeybinds(): void { root.toggleKeybinds() }
@@ -509,6 +579,7 @@ ShellRoot {
     }
 
     Process { id: settingsCmd; command: ["sh", "-c", "true"] }
+    Process { id: sudoToggleCmd; command: ["sh", "-c", "true"] }
     Process {
         id: defaultAppsProc
         command: ["sh", "-c", "echo BROWSER=$(xdg-settings get default-web-browser 2>/dev/null); echo FILEMAN=$(xdg-mime query default inode/directory 2>/dev/null); echo BROWSERS=$(grep -l 'x-scheme-handler/https' /usr/share/applications/*.desktop 2>/dev/null | xargs -r -n1 basename | sort -u | tr '\\n' ',' ); echo FILEMANS=$(grep -l 'inode/directory' /usr/share/applications/*.desktop 2>/dev/null | xargs -r -n1 basename | sort -u | tr '\\n' ',')"]
@@ -549,21 +620,17 @@ ShellRoot {
     }
     Timer {
         id: launcherRetryTimer
-        interval: 300
+        interval: 2000
         repeat: true
-        property int tries: 0
         onTriggered: {
-            if (!root.launcherOpen) { tries = 0; stop(); return }
+            if (!root.launcherOpen) { stop(); return }
             root.refreshApps()
-            tries += 1
-            if (root.appResults.length > 0 || tries >= 10) { tries = 0; stop() }
         }
-        onRunningChanged: if (running) tries = 0
     }
 
     Process {
         id: wifiStatusProc
-        command: ["sh", "-c", "nmcli -t -f WIFI g 2>/dev/null; echo '---'; nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | grep '^yes:' | head -1 | cut -d: -f2-"]
+        command: ["sh", "-c", "nmcli -t -f WIFI g 2>/dev/null; echo '---'; nmcli -t -f TYPE,STATE,CONNECTION dev status 2>/dev/null | awk -F: '$1==\"wifi\" && $2==\"connected\" {print $3; exit}'"]
         property var lines: []
         stdout: SplitParser { onRead: function(line) { wifiStatusProc.lines.push(line.trim()) } }
         onRunningChanged: {
@@ -683,6 +750,61 @@ ShellRoot {
     Process { id: saveWallpaper; command: ["sh", "-c", "true"] }
 
     Process {
+        id: passwordlessSudoProc
+        stdout: SplitParser {
+            onRead: function(line) {
+                var v = (line || "").trim()
+                if (v === "on" || v === "off") root.passwordlessSudo = (v === "on")
+            }
+        }
+    }
+    Timer { id: passwordlessSudoRefreshTimer; interval: 1500; repeat: false; onTriggered: root.refreshPasswordlessSudo() }
+    Timer { id: passwordlessSudoRefreshTimer2; interval: 4000; repeat: false; onTriggered: root.refreshPasswordlessSudo() }
+    Timer { id: passwordlessSudoRefreshTimer3; interval: 8000; repeat: false; onTriggered: root.refreshPasswordlessSudo() }
+
+    Process {
+        id: wallhavenSearchCmd
+        property var results: []
+        stdout: SplitParser {
+            onRead: function(line) {
+                var p = (line || "").trim()
+                if (p !== "") wallhavenSearchCmd.results.push(p)
+            }
+        }
+        onRunningChanged: {
+            if (running) results = []
+            else {
+                root.wallhavenResults = results.slice()
+                root.wallhavenLoading = false
+                root.wallhavenStatus = root.wallhavenResults.length > 0 ? (root.wallhavenResults.length + " results") : "No results"
+            }
+        }
+    }
+
+    Process {
+        id: wallhavenDownloadCmd
+        stdout: SplitParser {
+            onRead: function(line) {
+                var p = (line || "").trim()
+                if (p !== "") root.wallhavenStatus = "Downloaded: " + p.split("/").pop()
+            }
+        }
+        onExited: function() {
+            root.wallhavenLoading = false
+            loadWallpapers.running = false
+            loadWallpapers.running = true
+        }
+    }
+
+    Process {
+        id: wallpaperDeleteCmd
+        onExited: function() {
+            loadWallpapers.running = false
+            loadWallpapers.running = true
+        }
+    }
+
+    Process {
         id: loadWallpapers
         command: ["sh", "-c", "find " + root.wallpaperDir + " -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \\) | sort"]
         property var files: []
@@ -785,15 +907,37 @@ ShellRoot {
                 if (cap !== "" && cap !== "''") {
                     var pct = parseInt(cap)
                     var charging = status === "Charging" || status === "Full"
+                    var discharging = status === "Discharging"
+                    if (root.batteryCharging !== charging) {
+                        root.batteryTransitionGuard = true
+                        batteryTransitionTimer.restart()
+                    }
                     root.batteryCharging = charging
-                    root.batteryText = cap + "%"
+                    root.batteryDischarging = discharging
+                    if (!isNaN(pct) && pct >= 0) root.batteryText = pct + "%"
                     if (charging) root.batteryIcon = ""
-                    else if (pct >= 90) root.batteryIcon = "󰁹"
-                    else if (pct >= 70) root.batteryIcon = "󰂁"
-                    else if (pct >= 50) root.batteryIcon = "󰁿"
-                    else if (pct >= 30) root.batteryIcon = "󰁽"
-                    else if (pct >= 10) root.batteryIcon = "󰁻"
-                    else root.batteryIcon = "󰂎"
+                    else if (!isNaN(pct) && pct >= 90) root.batteryIcon = "󰁹"
+                    else if (!isNaN(pct) && pct >= 70) root.batteryIcon = "󰂁"
+                    else if (!isNaN(pct) && pct >= 50) root.batteryIcon = "󰁿"
+                    else if (!isNaN(pct) && pct >= 30) root.batteryIcon = "󰁽"
+                    else if (!isNaN(pct) && pct >= 10) root.batteryIcon = "󰁻"
+                    else if (!isNaN(pct)) root.batteryIcon = "󰂎"
+
+                    if (charging) {
+                        root.lowBatteryWarned = false
+                        root.criticalBatteryWarned = false
+                    } else if (discharging && !isNaN(pct) && pct > 0 && !root.batteryTransitionGuard) {
+                        if (pct > 20) root.lowBatteryWarned = false
+                        if (pct > 10) root.criticalBatteryWarned = false
+                        if (pct <= 10 && !root.criticalBatteryWarned) {
+                            root.criticalBatteryWarned = true
+                            root.lowBatteryWarned = true
+                            root.pushNotification({ appName: "Battery", summary: "Critical battery", body: "Battery at " + pct + "%. Plug in now." })
+                        } else if (pct <= 20 && !root.lowBatteryWarned) {
+                            root.lowBatteryWarned = true
+                            root.pushNotification({ appName: "Battery", summary: "Low battery", body: "Battery at " + pct + "%." })
+                        }
+                    }
                 }
             }
         }
@@ -804,6 +948,12 @@ ShellRoot {
         running: false
         repeat: true
         onTriggered: { if (root.hasBattery && root.batteryPath !== "") batteryProc.running = true }
+    }
+    Timer {
+        id: batteryTransitionTimer
+        interval: 2500
+        repeat: false
+        onTriggered: root.batteryTransitionGuard = false
     }
 
 
@@ -846,7 +996,7 @@ ShellRoot {
             border.width: root.mediaPlaying ? 2 : 1
             clip: true
 
-            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (pickerCol.implicitHeight + 28) : (root.launcherOpen ? (launcherCol.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 120 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
+            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 120 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
             implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 430 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -974,7 +1124,7 @@ ShellRoot {
                                 id: detailsRow
                                 property bool shown: false
                                 property int batteryPercent: parseInt(root.batteryText) || 0
-                                property string batteryColor: root.batteryCharging ? "#7CFF8A" : (batteryPercent >= 60 ? "#7CFF8A" : (batteryPercent >= 25 ? "#FFD866" : "#FF6B81"))
+                                property string batteryColor: root.batteryCharging ? "#7CFF8A" : (batteryPercent <= 10 ? "#FF6B81" : (batteryPercent <= 20 ? "#FFD866" : "#7CFF8A"))
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen && root.hasBattery) ? 1 : 0
                                 spacing: 6
@@ -1248,1200 +1398,46 @@ ShellRoot {
                     }
                 }
             }
-            // Launcher
-            ColumnLayout {
-                id: launcherCol
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 10
-                visible: root.launcherOpen
-                opacity: launcherShown ? 1 : 0
-                property bool launcherShown: false
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                onVisibleChanged: {
-                    if (visible) launcherShowTimer.restart()
-                    else { launcherShown = false; launcherShowTimer.stop() }
-                }
-                Timer { id: launcherShowTimer; interval: 150; repeat: false; onTriggered: launcherCol.launcherShown = true }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    Text { text: "󰍉"; color: "#a0a0a8"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-
-                    TextInput {
-                        id: searchInput
-                        Layout.fillWidth: true
-                        text: root.searchText
-                        color: "#f5f5f7"
-                        selectionColor: "#558ab4f8"
-                        selectedTextColor: "#ffffff"
-                        font.pixelSize: 15
-                        font.family: "JetBrainsMono Nerd Font"
-                        focus: root.launcherOpen
-                        onTextChanged: {
-                            if (root.searchText !== text) {
-                                root.searchText = text
-                                root.selectedIndex = 0
-                                root.refreshApps()
-                            }
-                        }
-                        onVisibleChanged: {
-                            if (visible) {
-                                text = ""
-                                forceActiveFocus()
-                            }
-                        }
-                        Keys.onDownPressed: { if (root.appResults.length > 0) root.selectedIndex = Math.min(root.selectedIndex + 1, root.appResults.length - 1) }
-                        Keys.onUpPressed: { if (root.selectedIndex > 0) root.selectedIndex = root.selectedIndex - 1 }
-                        Keys.onReturnPressed: root.launchSelected()
-                        Keys.onEnterPressed: root.launchSelected()
-                        Keys.onEscapePressed: root.closeLauncher()
-                    }
-
-                    Text { text: root.clockText; color: "#8a8a90"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-                }
-
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
-
-                Repeater {
-                    model: root.appResults
-
-                    Rectangle {
-                        required property var modelData
-                        required property int index
-                        Layout.fillWidth: true
-                        implicitHeight: 34
-                        radius: 10
-                        color: index === root.selectedIndex ? "#3a3a42" : "transparent"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 10
-
-                            Item {
-                                Layout.preferredWidth: 18
-                                Layout.preferredHeight: 18
-                                Image {
-                                    id: appIcon
-                                    anchors.fill: parent
-                                    source: {
-                                        var icon = modelData.icon || ""
-                                        if (icon === "") return ""
-                                        if (icon.indexOf("/") === 0) return "file://" + icon
-                                        return Quickshell.iconPath(icon, "")
-                                    }
-                                    sourceSize.width: 18
-                                    sourceSize.height: 18
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                    visible: status === Image.Ready
-                                }
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: !appIcon.visible
-                                    text: "󰣆"
-                                    color: "#d6d6db"
-                                    font.pixelSize: 14
-                                    font.family: "JetBrainsMono Nerd Font"
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.name || ""
-                                color: index === root.selectedIndex ? "#ffffff" : "#d6d6db"
-                                font.pixelSize: 13
-                                font.family: "JetBrainsMono Nerd Font"
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                text: modelData.genericName || ""
-                                color: "#7a7a82"
-                                font.pixelSize: 11
-                                font.family: "JetBrainsMono Nerd Font"
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: root.selectedIndex = index
-                            onClicked: { root.selectedIndex = index; root.launchSelected() }
-                        }
-                    }
-                }
-
-                Text {
-                    visible: root.launcherOpen && root.appResults.length === 0
-                    text: "No apps found"
-                    color: "#7a7a82"
-                    font.pixelSize: 12
-                    font.family: "JetBrainsMono Nerd Font"
-                    Layout.alignment: Qt.AlignHCenter
-                }
+            Launcher {
+                id: launcherPanel
+                shellRoot: root
             }
 
-            // Wallpaper picker
-            ColumnLayout {
-                id: pickerCol
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 10
-                visible: root.wallpaperPickerOpen
-                opacity: pickerShown ? 1 : 0
-                property bool pickerShown: false
-                focus: root.wallpaperPickerOpen
-                Keys.onEscapePressed: root.closeWallpaperPicker()
-                Keys.onLeftPressed: root.wallpaperIndex = Math.max(0, root.wallpaperIndex - 1)
-                Keys.onRightPressed: root.wallpaperIndex = Math.min(root.wallpaperFiles.length - 1, root.wallpaperIndex + 1)
-                Keys.onUpPressed: root.wallpaperIndex = Math.max(0, root.wallpaperIndex - 3)
-                Keys.onDownPressed: root.wallpaperIndex = Math.min(root.wallpaperFiles.length - 1, root.wallpaperIndex + 3)
-                Keys.onReturnPressed: { if (root.wallpaperFiles.length > 0) root.setWallpaper(root.wallpaperFiles[Math.max(0, Math.min(root.wallpaperIndex, root.wallpaperFiles.length - 1))]) }
-                onVisibleChanged: {
-                    if (visible) { forceActiveFocus(); pickerShowTimer.restart(); root.wallpaperIndex = Math.max(0, root.wallpaperFiles.indexOf(root.wallpaperPath)) }
-                    else { pickerShown = false; pickerShowTimer.stop() }
-                }
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Timer { id: pickerShowTimer; interval: 150; repeat: false; onTriggered: pickerCol.pickerShown = true }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    Text { text: "󰸉"; color: "#a0a0a8"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-                    Text { Layout.fillWidth: true; text: "Wallpapers"; color: "#f5f5f7"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                    Text { text: root.wallpaperFiles.length + " images"; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-                    Text { text: root.clockText; color: "#8a8a90"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-                }
-
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
-
-                GridView {
-                    id: wallGrid
-                    Layout.fillWidth: true
-                    implicitHeight: Math.min(contentHeight, 320)
-                    cellWidth: Math.floor(width / 3)
-                    cellHeight: 150
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: root.wallpaperFiles
-                    interactive: contentHeight > height
-                    currentIndex: root.wallpaperIndex
-                    highlightFollowsCurrentItem: true
-                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
-
-                    delegate: Item {
-                        required property var modelData
-                        required property int index
-                        width: wallGrid.cellWidth
-                        height: wallGrid.cellHeight
-
-                        Rectangle {
-                            id: wallCard
-                            anchors.fill: parent
-                            anchors.margins: 5
-                            radius: 12
-                            color: "#16161b"
-                            border.color: (root.wallpaperIndex === index) ? root.accentColor : (root.wallpaperPath === modelData ? "#7fd88a" : (wallHover.containsMouse ? "#5a5a62" : "#33333a"))
-                            border.width: (root.wallpaperIndex === index) ? 3 : (root.wallpaperPath === modelData ? 2 : 1)
-                            clip: true
-
-                            Image {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                source: "file://" + modelData
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                                sourceSize.width: 320
-                                sourceSize.height: 180
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                color: (root.wallpaperIndex === index) ? "#22a6e3a1" : "transparent"
-                                border.width: 0
-                            }
-
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: 28
-                                color: "#A0101014"
-                            }
-
-                            Text {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.margins: 8
-                                anchors.rightMargin: 28
-                                text: (modelData + "").split("/").pop()
-                                color: "#f0f0f2"
-                                font.pixelSize: 10
-                                font.family: "JetBrainsMono Nerd Font"
-                                elide: Text.ElideMiddle
-                            }
-
-                            Rectangle {
-                                visible: root.wallpaperPath === modelData
-                                width: 18; height: 18; radius: 9
-                                color: root.accentColor
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.margins: 8
-                                Text { anchors.centerIn: parent; text: "󰄬"; color: "#111116"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                            }
-
-                            MouseArea {
-                                id: wallHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onEntered: root.wallpaperIndex = index
-                                onClicked: root.setWallpaper(modelData)
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    visible: root.wallpaperPickerOpen && root.wallpaperFiles.length === 0
-                    text: "No wallpapers yet — drop images into ~/Pictures/Wallpapers"
-                    color: "#7a7a82"
-                    font.pixelSize: 12
-                    font.family: "JetBrainsMono Nerd Font"
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                }
-
-                Text {
-                    visible: root.wallpaperPickerOpen
-                    text: "Esc to close"
-                    color: "#66666e"
-                    font.pixelSize: 10
-                    font.family: "JetBrainsMono Nerd Font"
-                    Layout.alignment: Qt.AlignHCenter
-                }
+            WallpaperPicker {
+                id: wallpaperPanel
+                shellRoot: root
             }
 
-            // Power menu
-            Column {
-                id: powerCol
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 12
-                visible: root.powerOpen
-                opacity: powerShown ? 1 : 0
-                property bool powerShown: false
-                property int powerIndex: 0
-                property var actions: [
-                    { label: "Suspend", icon: "󰤄", cmd: "systemctl suspend" },
-                    { label: "Reboot", icon: "󰜉", cmd: "systemctl reboot" },
-                    { label: "Shutdown", icon: "⏻", cmd: "systemctl poweroff" },
-                    { label: "Logout", icon: "󰍃", cmd: "hyprctl dispatch exit" }
-                ]
-                focus: root.powerOpen
-                Keys.onEscapePressed: root.closePowerMenu()
-                Keys.onLeftPressed: powerIndex = Math.max(0, powerIndex - 1)
-                Keys.onRightPressed: powerIndex = Math.min(actions.length - 1, powerIndex + 1)
-                Keys.onReturnPressed: { root.runCmd(actions[powerIndex].cmd); root.closePowerMenu() }
-                onVisibleChanged: {
-                    if (visible) { forceActiveFocus(); powerShowTimer.restart(); powerIndex = 0 }
-                    else { powerShown = false; powerShowTimer.stop() }
-                }
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Timer { id: powerShowTimer; interval: 150; repeat: false; onTriggered: powerCol.powerShown = true }
-
-                RowLayout {
-                    width: parent.width
-                    spacing: 8
-                    Text { text: "⏻"; color: root.accentColor; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-                    Text { text: "Power"; color: "#f5f5f7"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                    Item { Layout.fillWidth: true }
-                    Text { text: "Esc to close"; color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
-                }
-
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 12
-                    Repeater {
-                        model: powerCol.actions
-                        delegate: Rectangle {
-                            required property var modelData
-                            required property int index
-                            width: 86
-                            height: 62
-                            radius: 14
-                            color: powerCol.powerIndex === index ? "#2a2f2b" : (powerMa.containsMouse ? "#232327" : "#1a1a1f")
-                            border.width: 1
-                            border.color: powerCol.powerIndex === index ? root.accentColor : "#2f2f36"
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.icon; color: powerCol.powerIndex === index ? root.accentColor : "#e6e6ea"; font.pixelSize: 18; font.family: "JetBrainsMono Nerd Font" }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-                            }
-                            MouseArea {
-                                id: powerMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onEntered: powerCol.powerIndex = index
-                                onClicked: { root.runCmd(modelData.cmd); root.closePowerMenu() }
-                            }
-                        }
-                    }
-                }
+            PowerMenu {
+                shellRoot: root
             }
 
-            // Keybinds
-            ColumnLayout {
-                id: keybindsCol
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 10
-                visible: root.keybindsOpen
-                opacity: keybindsShown ? 1 : 0
-                property bool keybindsShown: false
-                focus: root.keybindsOpen
-                Keys.onEscapePressed: root.closeKeybinds()
-                onVisibleChanged: {
-                    if (visible) { forceActiveFocus(); keybindsShowTimer.restart() }
-                    else { keybindsShown = false; keybindsShowTimer.stop() }
-                }
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Timer { id: keybindsShowTimer; interval: 150; repeat: false; onTriggered: keybindsCol.keybindsShown = true }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text { text: "󰌌"; color: root.accentColor; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-                    Text { text: "Keybinds"; color: "#f5f5f7"; font.pixelSize: 18; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                    Item { Layout.fillWidth: true }
-                    Text { text: "Esc to close"; color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
-                }
-
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
-
-                Flickable {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    contentHeight: kbList.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    Column {
-                        id: kbList
-                        width: parent.width
-                        spacing: 6
-
-                        Repeater {
-                            model: [
-                                { keys: "Super + Enter", desc: "Terminal (kitty)" },
-                                { keys: "Super + Shift + Enter", desc: "Browser (default)" },
-                                { keys: "Super + E", desc: "File manager" },
-                                { keys: "Super (double tap)", desc: "Toggle launcher" },
-                                { keys: "Super + Shift + W", desc: "Toggle wallpaper picker" },
-                                { keys: "Super + Shift + S", desc: "Toggle settings" },
-                                { keys: "Super + H", desc: "Toggle keybinds" },
-                                { keys: "Super + W", desc: "Close window" },
-                                { keys: "Super + F", desc: "Fullscreen" },
-                                { keys: "Super + V", desc: "Toggle floating" },
-                                { keys: "Super + J", desc: "Toggle split" },
-                                { keys: "Super + Arrow Keys", desc: "Focus window" },
-                                { keys: "Super + 1..0", desc: "Switch workspace" },
-                                { keys: "Super + Shift + 1..0", desc: "Move window to workspace" },
-                                { keys: "Super + Mouse Wheel", desc: "Workspace scroll" },
-                                { keys: "Super + M", desc: "Exit / shutdown menu" },
-                                { keys: "Power Button", desc: "Toggle power menu" }
-                            ]
-                            delegate: Rectangle {
-                                required property var modelData
-                                width: kbList.width
-                                height: 30
-                                radius: 8
-                                color: "transparent"
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 6
-                                    anchors.rightMargin: 6
-                                    spacing: 10
-
-                                    Rectangle {
-                                        Layout.preferredWidth: 220
-                                        Layout.preferredHeight: 24
-                                        radius: 6
-                                        color: "#202024"
-                                        border.width: 1
-                                        border.color: "#33333a"
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData.keys
-                                            color: "#e8e8ec"
-                                            font.pixelSize: 10
-                                            font.family: "JetBrainsMono Nerd Font"
-                                            font.bold: true
-                                        }
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.desc
-                                        color: "#b8b8bf"
-                                        font.pixelSize: 11
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            KeybindsPanel {
+                shellRoot: root
             }
 
-            // Polkit auth prompt
-            Column {
-                id: polkitCol
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 10
-                visible: root.polkitOpen
-                opacity: polkitShown ? 1 : 0
-                property bool polkitShown: false
-                focus: root.polkitOpen
-                Keys.onEscapePressed: root.closePolkit(true)
-                onVisibleChanged: {
-                    if (visible) { forceActiveFocus(); polkitShowTimer.restart(); polkitPassInput.forceActiveFocus() }
-                    else { polkitShown = false; polkitShowTimer.stop() }
-                }
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Timer { id: polkitShowTimer; interval: 160; repeat: false; onTriggered: polkitCol.polkitShown = true }
-
-                Row {
-                    spacing: 8
-                    Text { text: "󰌾"; color: "#f9e2af"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-                    Text { text: "Authentication required"; color: "#f5f5f7"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                }
-
-                Text {
-                    width: parent.width
-                    text: root.polkitMessage
-                    color: "#b8b8bf"
-                    font.pixelSize: 11
-                    font.family: "JetBrainsMono Nerd Font"
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                }
-
-                Rectangle {
-                    width: parent.width
-                    height: 38
-                    radius: 10
-                    color: "#1b1b20"
-                    border.width: 1
-                    border.color: polkitPassInput.activeFocus ? root.accentColor : "#2a2a31"
-
-                    Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
-
-                        Text { text: "󰟵"; color: "#888892"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
-
-                        Item {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 30
-                            height: polkitPassInput.implicitHeight
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.polkitPrompt
-                                color: "#66666e"
-                                font.pixelSize: 12
-                                font.family: "JetBrainsMono Nerd Font"
-                                visible: !polkitPassInput.text && !polkitPassInput.activeFocus
-                            }
-
-                            TextInput {
-                                id: polkitPassInput
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                color: "#f0f0f2"
-                                selectionColor: "#44444c"
-                                selectedTextColor: "#ffffff"
-                                font.pixelSize: 12
-                                font.family: "JetBrainsMono Nerd Font"
-                                clip: true
-                                echoMode: root.polkitResponseVisible ? TextInput.Normal : TextInput.Password
-                                passwordCharacter: "•"
-                                text: root.polkitPassword
-                                onTextChanged: root.polkitPassword = text
-                                onAccepted: root.submitPolkit()
-                                Keys.onEscapePressed: root.closePolkit(true)
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    visible: root.polkitSupp !== ""
-                    width: parent.width
-                    text: root.polkitSupp
-                    color: root.polkitSuppError ? "#f38ba8" : "#a6adc8"
-                    font.pixelSize: 10
-                    font.family: "JetBrainsMono Nerd Font"
-                    wrapMode: Text.WordWrap
-                }
-
-                Row {
-                    spacing: 8
-                    anchors.right: parent.right
-
-                    Rectangle {
-                        width: cancelPolkitText.implicitWidth + 20
-                        height: 30
-                        radius: 8
-                        color: cancelPolkitMa.containsMouse ? "#2a2a31" : "#1f1f24"
-                        border.width: 1
-                        border.color: "#33333a"
-                        Text { id: cancelPolkitText; anchors.centerIn: parent; text: "Cancel"; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-                        MouseArea { id: cancelPolkitMa; anchors.fill: parent; hoverEnabled: true; onClicked: root.closePolkit(true) }
-                    }
-
-                    Rectangle {
-                        width: authPolkitText.implicitWidth + 20
-                        height: 30
-                        radius: 8
-                        color: authPolkitMa.containsMouse ? "#b7f5b0" : root.accentColor
-                        Text { id: authPolkitText; anchors.centerIn: parent; text: "Authenticate"; color: "#111116"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                        MouseArea { id: authPolkitMa; anchors.fill: parent; hoverEnabled: true; onClicked: root.submitPolkit() }
-                    }
-                }
+            PolkitPrompt {
+                shellRoot: root
             }
 
-            // Full settings
-            RowLayout {
-                id: settingsCol
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 14
-                visible: root.settingsOpen
-                opacity: settingsShown ? 1 : 0
-                property bool settingsShown: false
-                focus: root.settingsOpen && root.wifiPasswordSsid === ""
-                Keys.onEscapePressed: {
-                    if (root.settingsFocus === "content") root.settingsFocus = "sidebar"
-                    else root.closeSettings()
-                }
-                Keys.onLeftPressed: {
-                    if (root.settingsFocus === "sidebar") return
-                    if (root.settingsSection === "defaults") { root.cycleDefault(-1); return }
-                    root.settingsFocus = "sidebar"
-                }
-                Keys.onRightPressed: {
-                    if (root.settingsFocus === "sidebar") { root.settingsFocus = "content"; return }
-                    if (root.settingsSection === "defaults") { root.cycleDefault(1); return }
-                }
-                Keys.onTabPressed: {
-                    if (root.settingsFocus === "sidebar") { root.settingsFocus = "content" }
-                    else { root.settingsFocus = "sidebar" }
-                }
-                Keys.onUpPressed: {
-                    if (root.settingsFocus === "sidebar") {
-                        root.settingsSideIndex = Math.max(0, root.settingsSideIndex - 1)
-                        root.settingsSection = root.settingsSections[root.settingsSideIndex]
-                        root.refreshQuickSettings()
-                        return
-                    }
-                    if (root.settingsSection === "network") root.settingsNetIndex = Math.max(0, root.settingsNetIndex - 1)
-                    else if (root.settingsSection === "bluetooth") root.settingsBtIndex = Math.max(0, root.settingsBtIndex - 1)
-                    else if (root.settingsSection === "defaults") root.defaultsIndex = Math.max(0, root.defaultsIndex - 1)
-                }
-                Keys.onDownPressed: {
-                    if (root.settingsFocus === "sidebar") {
-                        root.settingsSideIndex = Math.min(root.settingsSections.length - 1, root.settingsSideIndex + 1)
-                        root.settingsSection = root.settingsSections[root.settingsSideIndex]
-                        root.refreshQuickSettings()
-                        return
-                    }
-                    if (root.settingsSection === "network") root.settingsNetIndex = Math.min(Math.max(0, root.wifiNetworks.length - 1), root.settingsNetIndex + 1)
-                    else if (root.settingsSection === "bluetooth") root.settingsBtIndex = Math.min(Math.max(0, root.btDevices.length - 1), root.settingsBtIndex + 1)
-                    else if (root.settingsSection === "defaults") root.defaultsIndex = Math.min(1, root.defaultsIndex + 1)
-                }
-                Keys.onReturnPressed: {
-                    if (root.settingsFocus === "sidebar") { root.settingsFocus = "content"; return }
-                    if (root.settingsSection === "network") {
-                        if (root.wifiNetworks.length > 0) {
-                            var n = root.wifiNetworks[Math.max(0, Math.min(root.settingsNetIndex, root.wifiNetworks.length - 1))]
-                            if (n) {
-                                if (n.active) { root.wifiPasswordSsid = ""; root.wifiPassword = "" }
-                                else if (n.security === "" || n.security === "--") { root.runCmd("nmcli dev wifi connect '" + n.ssid.replace(/'/g, "") + "'"); wifiRefreshTimer.restart(); wifiRefreshTimer2.restart() }
-                                else { root.runCmd("nmcli connection up id '" + n.ssid.replace(/'/g, "") + "' || nmcli dev wifi connect '" + n.ssid.replace(/'/g, "") + "'"); root.wifiPasswordSsid = n.ssid; root.wifiPassword = ""; wifiRefreshTimer.restart(); wifiRefreshTimer2.restart() }
-                            }
-                        }
-                    } else if (root.settingsSection === "bluetooth") {
-                        if (root.btDevices.length > 0) {
-                            var d = root.btDevices[Math.max(0, Math.min(root.settingsBtIndex, root.btDevices.length - 1))]
-                            if (d) root.runCmd("bluetoothctl connect " + d.mac)
-                        }
-                    } else if (root.settingsSection === "appearance") {
-                        root.openWallpaperPicker()
-                    } else if (root.settingsSection === "defaults") {
-                        root.applyDefault()
-                    }
-                }
-                Keys.onSpacePressed: {
-                    if (root.settingsFocus === "sidebar") { root.settingsFocus = "content"; return }
-                    if (root.settingsSection === "network") { root.wifiEnabled = !root.wifiEnabled; root.runCmd("nmcli radio wifi " + (root.wifiEnabled ? "on" : "off")); wifiRefreshTimer.restart() }
-                    else if (root.settingsSection === "bluetooth") { root.btEnabled = !root.btEnabled; root.runCmd("bluetoothctl power " + (root.btEnabled ? "on" : "off")); btRefreshTimer.restart() }
-                    else if (root.settingsSection === "defaults") { root.applyDefault() }
-                }
-                onVisibleChanged: {
-                    if (visible) { forceActiveFocus(); settingsShowTimer.restart() }
-                    else { settingsShown = false; settingsShowTimer.stop() }
-                }
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Timer { id: settingsShowTimer; interval: 160; repeat: false; onTriggered: settingsCol.settingsShown = true }
-
-                // Sidebar
-                ColumnLayout {
-                    Layout.preferredWidth: 170
-                    Layout.fillHeight: true
-                    spacing: 8
-
-                    Text { text: "Settings"; color: "#f5f5f7"; font.pixelSize: 20; font.family: "JetBrainsMono Nerd Font"; font.bold: true; Layout.leftMargin: 6; Layout.bottomMargin: 2 }
-                    Text { text: "System & appearance"; color: "#8a8a92"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; Layout.leftMargin: 6; Layout.bottomMargin: 10 }
-
-                    Repeater {
-                        model: [
-                            { id: "network", icon: "󰤨", label: "Network" },
-                            { id: "bluetooth", icon: "󰂯", label: "Bluetooth" },
-                            { id: "appearance", icon: "󰏘", label: "Appearance" },
-                            { id: "defaults", icon: "󰅴", label: "Default Apps" }
-                        ]
-                        Rectangle {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            implicitHeight: 38
-                            radius: 10
-                            color: root.settingsSection === modelData.id ? (root.settingsFocus === "sidebar" ? "#2a3430" : "#24282a") : (sideArea.containsMouse ? "#202024" : "transparent")
-                            border.width: root.settingsSection === modelData.id ? 1 : 0
-                            border.color: (root.settingsSection === modelData.id && root.settingsFocus === "sidebar") ? root.accentColor : "#2f3a35"
-                            RowLayout {
-                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 10
-                                Rectangle { width: 3; height: 16; radius: 2; color: root.settingsSection === modelData.id ? root.accentColor : "transparent" }
-                                Text { text: modelData.icon; color: root.settingsSection === modelData.id ? root.accentColor : "#d6d6db"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-                                Text { text: modelData.label; color: root.settingsSection === modelData.id ? "#ffffff" : "#d6d6db"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                            }
-                            MouseArea { id: sideArea; anchors.fill: parent; hoverEnabled: true; onClicked: { root.settingsSection = modelData.id; root.settingsSideIndex = index; root.settingsFocus = "content"; root.refreshQuickSettings() } }
-                        }
-                    }
-
-                    Item { Layout.fillHeight: true }
-                    Text { text: root.settingsFocus === "content" ? "Esc back · Tab switch" : "Enter select · Esc close"; color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; Layout.leftMargin: 6 }
-                }
-
-                Rectangle { Layout.fillHeight: true; width: 1; color: "#33333a" }
-
-                // Content
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 520
-                    Layout.alignment: Qt.AlignTop
-                    spacing: 14
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text { text: root.settingsSection.charAt(0).toUpperCase() + root.settingsSection.slice(1); color: "#f5f5f7"; font.pixelSize: 22; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 16
-                            text: root.settingsSection === "network" ? "Manage Wi-Fi and connections"
-                                  : root.settingsSection === "bluetooth" ? "Pair and manage devices"
-
-                                  : root.settingsSection === "defaults" ? "Choose default applications"
-                                  : "Wallpaper and theme"
-                            color: "#8a8a92"
-                            font.pixelSize: 11
-                            font.family: "JetBrainsMono Nerd Font"
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    // Network
-                    ColumnLayout {
-                        visible: root.settingsSection === "network"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: visible ? implicitHeight : 0
-                        spacing: 8
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 42; radius: 10; color: netToggle.containsMouse ? "#26262c" : "transparent"
-                            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                Text { Layout.fillWidth: true; text: "Wi-Fi"; color: "#e6e6ea"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                Rectangle {
-                                    width: 40; height: 22; radius: 11
-                                    color: root.wifiEnabled ? root.accentColor : "#3a3a42"
-                                    Rectangle { width: 16; height: 16; radius: 8; color: root.wifiEnabled ? "#111116" : "#d6d6db"; anchors.verticalCenter: parent.verticalCenter; x: root.wifiEnabled ? parent.width - width - 3 : 3; Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } } }
-                                }
-                            }
-                            MouseArea { id: netToggle; anchors.fill: parent; hoverEnabled: true; onClicked: { root.wifiEnabled = !root.wifiEnabled; root.runCmd("nmcli radio wifi " + (root.wifiEnabled ? "on" : "off")); wifiRefreshTimer.restart() } }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Text { Layout.fillWidth: true; text: "Current: " + root.wifiSsid; color: "#8a8a90"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight }
-                            Rectangle {
-                                visible: root.wifiSsid !== "Not connected" && root.wifiSsid !== "Wi-Fi off"
-                                radius: 8; color: discArea.containsMouse ? "#4a4a52" : "#33333a"
-                                implicitWidth: discTxt.implicitWidth + 14; implicitHeight: 24
-                                Text { id: discTxt; anchors.centerIn: parent; text: "Disconnect"; color: "#d6d6db"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
-                                MouseArea {
-                                    id: discArea; anchors.fill: parent; hoverEnabled: true
-                                    onClicked: {
-                                        root.runCmd("nmcli -t -f DEVICE,TYPE dev status | awk -F: '$2==\"wifi\"{print $1; exit}' | xargs -r nmcli device disconnect")
-                                        root.wifiSsid = "Not connected"
-                                        root.wifiPasswordSsid = ""
-                                        root.wifiPassword = ""
-                                        wifiRefreshTimer.restart()
-                                        wifiRefreshTimer2.restart()
-                                    }
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            visible: root.wifiPasswordSsid !== ""
-                            Layout.fillWidth: true
-                            implicitHeight: 38
-                            radius: 10
-                            color: "#232328"
-                            border.color: "#4a4a52"
-                            RowLayout {
-                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
-                                Text { text: root.wifiPasswordSsid; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight; Layout.preferredWidth: 120 }
-                                TextInput {
-                                    id: wifiPassInput
-                                    Layout.fillWidth: true
-                                    text: root.wifiPassword
-                                    color: "#f5f5f7"
-                                    font.pixelSize: 12
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    echoMode: TextInput.Password
-                                    focus: root.wifiPasswordSsid !== ""
-                                    onTextChanged: root.wifiPassword = text
-                                    Keys.onReturnPressed: {
-                                        root.runCmd("nmcli dev wifi connect '" + root.wifiPasswordSsid.replace(/'/g, "") + "' password '" + root.wifiPassword.replace(/'/g, "") + "'")
-                                        root.wifiPassword = ""; root.wifiPasswordSsid = ""; wifiRefreshTimer.restart(); wifiRefreshTimer2.restart()
-                                    }
-                                    Keys.onEscapePressed: { root.wifiPassword = ""; root.wifiPasswordSsid = ""; settingsCol.forceActiveFocus() }
-                                }
-                                Rectangle {
-                                    radius: 8; color: "#3a3a42"; implicitWidth: 62; implicitHeight: 24
-                                    Text { anchors.centerIn: parent; text: "Connect"; color: "#f5f5f7"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
-                                    MouseArea { anchors.fill: parent; onClicked: { root.runCmd("nmcli dev wifi connect '" + root.wifiPasswordSsid.replace(/'/g, "") + "' password '" + root.wifiPassword.replace(/'/g, "") + "'"); root.wifiPassword = ""; root.wifiPasswordSsid = ""; wifiRefreshTimer.restart(); wifiRefreshTimer2.restart() } }
-                                }
-                            }
-                        }
-
-                        Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
-                        ListView {
-                            id: wifiList
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.preferredHeight: 180
-                            clip: true
-                            spacing: 4
-                            boundsBehavior: Flickable.StopAtBounds
-                            model: root.wifiNetworks
-                            currentIndex: root.settingsNetIndex
-                            highlightFollowsCurrentItem: true
-                            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-
-                            delegate: Rectangle {
-                                required property var modelData
-                                required property int index
-                                width: wifiList.width
-                                implicitHeight: 36
-                                radius: 8
-                                color: modelData.active ? "#232a27" : (root.settingsNetIndex === index ? "#2a2a30" : (wnArea.containsMouse ? "#202024" : "transparent"))
-                                border.width: (modelData.active || root.settingsNetIndex === index) ? 1 : 0
-                                border.color: modelData.active ? "#2f3a35" : "#3a3a42"
-                                RowLayout {
-                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
-                                    Rectangle { width: 3; height: 14; radius: 2; color: modelData.active ? root.accentColor : "transparent" }
-                                    Text { Layout.fillWidth: true; text: modelData.ssid; color: modelData.active ? "#f0f0f2" : "#d6d6db"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight }
-                                    Text { text: modelData.active ? "Connected" : (modelData.security !== "" && modelData.security !== "--" ? " " : "") + modelData.signal + "%"; color: modelData.active ? root.accentColor : "#8a8a90"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-                                }
-                                MouseArea {
-                                    id: wnArea; anchors.fill: parent; hoverEnabled: true
-                                    onEntered: root.settingsNetIndex = index
-                                    onClicked: {
-                                        if (modelData.active) {
-                                            root.wifiPasswordSsid = ""
-                                            root.wifiPassword = ""
-                                            return
-                                        }
-                                        if (modelData.security === "" || modelData.security === "--") {
-                                            root.runCmd("nmcli dev wifi connect '" + modelData.ssid.replace(/'/g, "") + "'")
-                                            root.wifiPasswordSsid = ""
-                                            root.wifiPassword = ""
-                                        } else {
-                                            // try saved connection first; show password box for manual entry if needed
-                                            root.runCmd("nmcli connection up id '" + modelData.ssid.replace(/'/g, "") + "' || nmcli dev wifi connect '" + modelData.ssid.replace(/'/g, "") + "'")
-                                            root.wifiPasswordSsid = modelData.ssid
-                                            root.wifiPassword = ""
-                                        }
-                                        wifiRefreshTimer.restart()
-                                        wifiRefreshTimer2.restart()
-                                    }
-                                }
-                            }
-                        }
-                        Text { visible: root.wifiNetworks.length === 0; text: root.wifiEnabled ? "No networks found" : "Wi-Fi is off"; color: "#7a7a82"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-                    }
-
-                    // Bluetooth
-                    ColumnLayout {
-                        visible: root.settingsSection === "bluetooth"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: visible ? implicitHeight : 0
-                        spacing: 8
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 42; radius: 10; color: btToggle.containsMouse ? "#26262c" : "transparent"
-                            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                Text { Layout.fillWidth: true; text: "Bluetooth"; color: "#e6e6ea"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                Rectangle {
-                                    width: 40; height: 22; radius: 11
-                                    color: root.btEnabled ? root.accentColor : "#3a3a42"
-                                    Rectangle { width: 16; height: 16; radius: 8; color: root.btEnabled ? "#111116" : "#d6d6db"; anchors.verticalCenter: parent.verticalCenter; x: root.btEnabled ? parent.width - width - 3 : 3; Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } } }
-                                }
-                            }
-                            MouseArea { id: btToggle; anchors.fill: parent; hoverEnabled: true; onClicked: { root.btEnabled = !root.btEnabled; root.runCmd("bluetoothctl power " + (root.btEnabled ? "on" : "off")); btRefreshTimer.restart() } }
-                        }
-                        Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
-                        ListView {
-                            id: btList
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.preferredHeight: 180
-                            clip: true
-                            spacing: 4
-                            boundsBehavior: Flickable.StopAtBounds
-                            model: root.btDevices
-                            currentIndex: root.settingsBtIndex
-                            highlightFollowsCurrentItem: true
-                            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-
-                            delegate: Rectangle {
-                                required property var modelData
-                                required property int index
-                                width: btList.width
-                                implicitHeight: 34
-                                radius: 8
-                                color: root.settingsBtIndex === index ? "#2a2a30" : (btDevArea.containsMouse ? "#2a2a32" : "transparent")
-                                border.width: root.settingsBtIndex === index ? 1 : 0
-                                border.color: "#3a3a42"
-                                RowLayout {
-                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                    Text { Layout.fillWidth: true; text: modelData.name; color: "#d6d6db"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight }
-                                    Text { text: "connect"; color: "#8a8a90"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
-                                }
-                                MouseArea {
-                                    id: btDevArea; anchors.fill: parent; hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    onEntered: root.settingsBtIndex = index
-                                    onClicked: (mouse) => {
-                                        if (mouse.button === Qt.RightButton) root.runCmd("bluetoothctl disconnect " + modelData.mac)
-                                        else root.runCmd("bluetoothctl connect " + modelData.mac)
-                                    }
-                                }
-                            }
-                        }
-                        Text { visible: root.btDevices.length > 0; text: "Left click connect · Right click disconnect"; color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
-                        Text { visible: root.btDevices.length === 0; text: root.btEnabled ? "No known devices" : "Bluetooth is off"; color: "#7a7a82"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-                    }
-
-                    // Appearance
-                    ColumnLayout {
-                        visible: root.settingsSection === "appearance"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: visible ? implicitHeight : 0
-                        spacing: 8
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 38; radius: 10; color: appWall.containsMouse ? "#33333a" : "transparent"
-                            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                Text { Layout.fillWidth: true; text: "Wallpaper"; color: "#d6d6db"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                Text { text: root.wallpaperEnabled ? "On" : "Off"; color: root.wallpaperEnabled ? "#f5f5f7" : "#8a8a90"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-                            }
-                            MouseArea { id: appWall; anchors.fill: parent; hoverEnabled: true; onClicked: root.wallpaperEnabled = !root.wallpaperEnabled }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 38; radius: 10; color: appPicker.containsMouse ? "#33333a" : "transparent"
-                            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                Text { Layout.fillWidth: true; text: "Open wallpaper picker"; color: "#d6d6db"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                Text { text: "Super+Shift+W"; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-                            }
-                            MouseArea { id: appPicker; anchors.fill: parent; hoverEnabled: true; onClicked: { root.closeSettings(); root.openWallpaperPicker() } }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 38; radius: 10; color: "#00000000"
-                            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                Text { Layout.fillWidth: true; text: "Gaps / Blur / Animations"; color: "#d6d6db"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                Text { text: "Use Hyprland config"; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-                            }
-                        }
-                        Text { text: "Theme/colors can be expanded next (accent, dark/glass variants)."; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    }
-
-                    // Default Apps
-                    ColumnLayout {
-                        visible: root.settingsSection === "defaults"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: visible ? implicitHeight : 0
-                        spacing: 10
-
-                        Repeater {
-                            model: [
-                                { label: "Browser", icon: "󰈹", value: root.selectedBrowser || root.defaultBrowser, applied: root.defaultBrowser },
-                                { label: "File Manager", icon: "", value: root.selectedFileManager || root.defaultFileManager, applied: root.defaultFileManager }
-                            ]
-                            delegate: Rectangle {
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth: true
-                                implicitHeight: 52
-                                radius: 10
-                                color: (root.settingsFocus === "content" && root.defaultsIndex === index) ? "#232a27" : "#1a1a1f"
-                                border.width: 1
-                                border.color: (root.settingsFocus === "content" && root.defaultsIndex === index) ? root.accentColor : "#2f2f36"
-                                RowLayout {
-                                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
-                                    Text { text: modelData.icon; color: root.accentColor; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-                                    Column {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Text { text: modelData.label; color: "#e6e6ea"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                        Text { text: "Applied: " + modelData.applied; color: "#7a7a82"; font.pixelSize: 9; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight; width: parent.width }
-                                    }
-                                    Text { text: "‹"; color: "#8a8a92"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-                                    Text { text: modelData.value; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; elide: Text.ElideRight; Layout.preferredWidth: 180; horizontalAlignment: Text.AlignHCenter }
-                                    Text { text: "›"; color: "#8a8a92"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    onEntered: root.defaultsIndex = index
-                                    onClicked: { root.defaultsIndex = index; root.settingsFocus = "content"; root.applyDefault() }
-                                }
-                            }
-                        }
-
-                        Text { text: "←/→ to choose · Enter/click to apply. Browser and File Manager use xdg defaults."; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    }
-
-                    Item { Layout.fillHeight: true }
-                }
+            SettingsPanel {
+                shellRoot: root
             }
         }
     }
 
 
 
-    PanelWindow {
-        id: osdWin
-        anchors { bottom: true; left: true; right: true }
-        margins.bottom: 60
-        exclusiveZone: 0
-        color: "transparent"
-        implicitHeight: 64
-        visible: root.osdVisible
-        mask: Region { item: osdPill }
-
-        Rectangle {
-            id: osdPill
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
-            width: 280
-            height: 44
-            radius: 22
-            color: "#18181d"
-            border.color: "#3a3a42"
-            border.width: 1
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 10
-
-                Text { text: root.osdIcon; color: "#f0f0f2"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-                Text { text: root.osdLabel; color: "#d6d6db"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font"; Layout.preferredWidth: 70 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 6
-                    radius: 3
-                    color: "#2a2a30"
-                    Rectangle {
-                        width: parent.width * Math.max(0, Math.min(1, root.osdValue / (root.osdLabel.indexOf("Volume") !== -1 ? 150 : 100)))
-                        height: parent.height
-                        radius: 3
-                        color: root.accentColor
-                        Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    }
-                }
-                Text { text: root.osdValue + "%"; color: "#8a8a90"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; Layout.preferredWidth: 34 }
-            }
-        }
+    Osd {
+        shellRoot: root
     }
 
 
-    // Wallpaper background (merged for RAM test)
-    PanelWindow {
-        id: wallpaperWin
-        anchors { top: true; bottom: true; left: true; right: true }
-        color: "#111116"
-        WlrLayershell.layer: WlrLayer.Background
-        WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: -1
-
-        property bool showA: true
-        property string wallA: root.wallpaperPath
-        property string wallB: ""
-
-        Connections {
-            target: root
-            function onWallpaperPathChanged() {
-                if (root.wallpaperPath === "") return
-                if (wallpaperWin.showA) { wallpaperWin.wallB = root.wallpaperPath; wallpaperWin.showA = false }
-                else { wallpaperWin.wallA = root.wallpaperPath; wallpaperWin.showA = true }
-            }
-        }
-
-        Image {
-            anchors.fill: parent
-            source: wallpaperWin.wallA !== "" ? "file://" + wallpaperWin.wallA : ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: true
-            sourceSize.width: 1920
-            opacity: wallpaperWin.showA ? 1 : 0
-            visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        }
-
-        Image {
-            anchors.fill: parent
-            source: wallpaperWin.wallB !== "" ? "file://" + wallpaperWin.wallB : ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: true
-            sourceSize.width: 1920
-            opacity: wallpaperWin.showA ? 0 : 1
-            visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        }
+    Wallpaper {
+        wallpaperPath: root.wallpaperPath
     }
 
-    // Notification popups (v1)
-    PanelWindow {
-        id: notifWin
-        anchors { top: true; right: true }
-        margins.top: 16
-        margins.right: 16
-        exclusiveZone: 0
-        color: "transparent"
-        implicitWidth: 340
-        implicitHeight: Math.max(1, notifCol.implicitHeight)
-        visible: root.notifications.length > 0
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        mask: Region { item: notifCol }
-
-        Column {
-            id: notifCol
-            width: 340
-            spacing: 8
-
-            Repeater {
-                model: root.notifications
-                delegate: Rectangle {
-                    required property var modelData
-                    width: 340
-                    radius: 14
-                    color: "#18181d"
-                    border.color: "#2f2f36"
-                    border.width: 1
-                    implicitHeight: contentCol.implicitHeight + 22
-                    clip: true
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 4
-                        radius: 2
-                        color: root.accentColor
-                    }
-
-                    Column {
-                        id: contentCol
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 12
-                        anchors.topMargin: 11
-                        spacing: 5
-
-                        Row {
-                            width: parent.width
-                            spacing: 6
-                            Text { text: "󰂚"; color: root.accentColor; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: modelData.appName || "Notification"
-                                color: "#9a9aa2"
-                                font.pixelSize: 10
-                                font.family: "JetBrainsMono Nerd Font"
-                                elide: Text.ElideRight
-                                width: parent.width - 20
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-                        Text {
-                            text: modelData.summary || ""
-                            color: "#f5f5f7"
-                            font.pixelSize: 12
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.bold: true
-                            wrapMode: Text.WordWrap
-                            width: parent.width
-                            visible: text !== ""
-                        }
-                        Text {
-                            text: modelData.body || ""
-                            color: "#cfcfd5"
-                            font.pixelSize: 11
-                            font.family: "JetBrainsMono Nerd Font"
-                            wrapMode: Text.WordWrap
-                            width: parent.width
-                            visible: text !== ""
-                        }
-                    }
-                }
-            }
-        }
+    NotificationsPopup {
+        shellRoot: root
     }
 }

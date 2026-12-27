@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Orbit
+Description=Minimal dark Orbit Shell login theme
+Author=Orbit Shell
+Version=1.0
+Website=
+Screenshot=
+MainScript=Main.qml
+ConfigFile=
+TranslationsDirectory=
+Theme-Id=orbit
+Theme-API=2.0

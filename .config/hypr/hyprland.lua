@@ -165,6 +165,7 @@ hl.bind(mainMod .. " + Super_L",       hl.dsp.exec_cmd("printf '%s' $(date +%s%3
 hl.bind(mainMod .. " + Super_L",       hl.dsp.exec_cmd([[sh -c 't=$(cat /tmp/.super_launcher_press 2>/dev/null); now=$(date +%s%3N); [ -n "$t" ] && [ $((now-t)) -lt 250 ] && qs -c island ipc call island toggleLauncher']]), { release = true })
 hl.bind(mainMod .. " + SHIFT + W",      hl.dsp.exec_cmd("qs -c island ipc call island toggleWallpaperPicker"))
 hl.bind(mainMod .. " + SHIFT + S",      hl.dsp.exec_cmd("qs -c island ipc call island toggleSettings"))
+hl.bind(mainMod .. " + SHIFT + A",      hl.dsp.exec_cmd("kitty -e opencode"))
 hl.bind(mainMod .. " + H",              hl.dsp.exec_cmd("qs -c island ipc call island toggleKeybinds"))
 hl.bind(mainMod .. " + W",              hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
