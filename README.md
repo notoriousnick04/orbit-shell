@@ -1,4 +1,4 @@
-# Halo Shell
+# orbit-shell
 
 A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-island workflow.
 
