@@ -35,3 +35,13 @@ This is the top rule and it overrides convenience, speed, and "good enough".
 
 - Never hardcode accent colors in UI. New surfaces use the existing accent-derived tokens so presets and custom hex update everything together.
 - Verify accent propagation across the full chain: island, kitty, fastfetch, logo, SDDM, and Hyprland border.
+
+## Debugging discipline
+
+- Never fix by guesswork. Reproduce the issue visibly first and capture raw evidence: screenshots, pixel measurements, fixture state, and log output.
+- Turn the symptom into exact numbers before editing: the offending bounds, gaps, centers, colors, timings, or error lines. Locate the source of those numbers in the code and fix the cause, not the appearance.
+- Change one variable at a time. Capture before and after under identical conditions, with the same fixture, cursor position, accent, and settle delay.
+- After every fix, re-run the same capture and measurements to confirm the symptom is gone, then run the sibling states to confirm nothing else moved.
+- Inspect the reload log for new errors, binding loops, or warnings after every change. A silent visual fix with a broken log is not fixed.
+- Keep the evidence until the ticket is done. Never claim a state is correct without the capture or measurement that proves it.
+- If a fix does not land, stop and re-diagnose from the raw evidence. No stacked patches.
