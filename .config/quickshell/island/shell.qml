@@ -7,6 +7,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Polkit
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 
 ShellRoot {
     id: root
@@ -1209,57 +1210,37 @@ ShellRoot {
             onClicked: root.closePanels()
         }
 
-        // Smooth accent glow behind the media pill (single blurred canvas, no visible steps).
-        Canvas {
+        // GPU accent glow behind the media pill; follows pill morph without repaint cost.
+        Item {
             id: mediaAura
             anchors.centerIn: pill
-            width: pill.width + 96
-            height: pill.height + 96
+            width: pill.width
+            height: pill.height
             opacity: root.mediaPlaying ? 1 : 0
             visible: opacity > 0.01
-            antialiasing: true
             Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
-            function roundRect(ctx, x, y, w, h, r) {
-                var rr = Math.min(r, Math.min(w, h) / 2)
-                ctx.beginPath()
-                ctx.moveTo(x + rr, y)
-                ctx.arcTo(x + w, y, x + w, y + h, rr)
-                ctx.arcTo(x + w, y + h, x, y + h, rr)
-                ctx.arcTo(x, y + h, x, y, rr)
-                ctx.arcTo(x, y, x + w, y, rr)
-                ctx.closePath()
+            Rectangle {
+                id: auraSource
+                anchors.centerIn: parent
+                width: pill.width
+                height: pill.height
+                radius: pill.radius
+                color: root.cAccent
+                visible: false
             }
 
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.clearRect(0, 0, width, height)
-                var pad = 48
-                var w = width - pad * 2
-                var h = height - pad * 2
-                if (w <= 0 || h <= 0) return
-                ctx.save()
-                ctx.globalAlpha = 0.55
-                ctx.shadowColor = root.cAccent
-                ctx.shadowBlur = 30
-                ctx.fillStyle = root.cAccent
-                roundRect(ctx, pad, pad, w, h, pill.radius)
-                ctx.fill()
-                ctx.restore()
+            MultiEffect {
+                source: auraSource
+                anchors.centerIn: auraSource
+                width: auraSource.width
+                height: auraSource.height
+                autoPaddingEnabled: true
+                blurEnabled: true
+                blur: 1.0
+                blurMax: 64
+                opacity: 0.6
             }
-
-            Connections {
-                target: pill
-                function onWidthChanged() { mediaAura.requestPaint() }
-                function onHeightChanged() { mediaAura.requestPaint() }
-                function onRadiusChanged() { mediaAura.requestPaint() }
-            }
-            Connections {
-                target: root
-                function onAccentColorChanged() { mediaAura.requestPaint() }
-            }
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
         }
 
         Rectangle {
