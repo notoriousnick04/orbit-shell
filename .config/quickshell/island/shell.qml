@@ -1551,7 +1551,13 @@ ShellRoot {
                             Timer { id: mediaShowTimer; interval: 150; repeat: false; onTriggered: mediaHoverRow.shown = true }
 
                             Row {
-                                anchors.fill: parent
+                                width: parent.width
+                                height: parent.height
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                // The 136px vinyl ring sits inside a 144px stage; nudge the row
+                                // left so the visible ring and deck ink have matching side margins.
+                                anchors.horizontalCenterOffset: -2
                                 spacing: 18
 
                                 // Vinyl stage — circular cover art spinning like a record
@@ -1964,7 +1970,7 @@ ShellRoot {
                         font.pixelSize: 13
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
-                        x: root.mediaPlaying ? (compactMediaRow.x + compactMediaRow.implicitWidth + 8) : (parent.width - implicitWidth) / 2
+                        x: root.mediaPlaying ? (compactMediaRow.x + compactMediaRow.implicitWidth + 8) : (parent.width - implicitWidth - ((root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0)) / 2
                         y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
                         function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
@@ -2091,7 +2097,7 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 3 : 2)
+                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 4 : 2)
                 height: 5
                 spacing: 4
                 visible: !root.panelOpen && !root.osdMode && Hyprland.workspaces.values.length > 0
