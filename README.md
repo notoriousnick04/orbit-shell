@@ -114,12 +114,14 @@ The picker reads from this folder.
 - Keyboard: ←/→ move the selection, Enter/Space re-applies it
 - The choice is persisted in `~/.config/quickshell/accent.txt` (preset index or `#rrggbb` for custom)
 - Applying an accent updates:
-  - the Quickshell island (`accentColor`)
+  - the Quickshell island (`accentColor`) and the desktop clock / wallpaper layer (reads `~/.cache/orbit-shell/accent.txt` via a file watcher)
   - kitty (`~/.config/kitty/accent.conf`: cursor, active border, URL, selection, active tab) and reloads running kitty instances
+  - Hyprland's active window border gradient (`~/.config/hypr/hyprland.lua`, applied live via `hyprctl eval`)
   - fastfetch (`~/.config/fastfetch/config.jsonc`: title, module labels, separator dash line)
-  - the fastfetch logo: `.config/fastfetch/logo.svg` is white with an `__ACCENT__` token; `applyAccent()` renders a tinted 512×512 PNG to `~/.cache/orbit-shell/logo.png`, which fastfetch shows via the kitty graphics protocol (`kitty-direct`, no ImageMagick needed)
+  - the fastfetch logo: `.config/fastfetch/logo.svg` is white with an `__ACCENT__` token; renders to `~/.cache/orbit-shell/logo.png`, shown via the kitty graphics protocol (`kitty-direct`, no ImageMagick needed)
   - the SDDM login theme's live assets in `/var/tmp` (accent, orbit mark, halo, blurred wallpaper) via `~/.config/quickshell/update-background.sh`
-  - README/branding assets live in `assets/` (`logo.svg`, white / accent / dark PNGs)
+- All of the above lives in one script: `theme-sync.sh <#rrggbb> [saved-index-or-hex]` (symlinked to `~/.config/quickshell/theme-sync.sh` by `setup.sh`), so the island and shell can stay in sync and the sync can be run by hand
+- README/branding assets live in `assets/` (`logo.svg`, white / accent / dark PNGs)
 
 ## SDDM login theme
 

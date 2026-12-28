@@ -70,6 +70,10 @@ install_sddm_sync() {
   link_helper "$REPO_DIR/sddm/update-background.sh" "$CONFIG_DIR/quickshell/update-background.sh"
 }
 
+install_theme_sync() {
+  link_helper "$REPO_DIR/scripts/theme-sync.sh" "$CONFIG_DIR/quickshell/theme-sync.sh"
+}
+
 install_sddm_theme() {
   local script="$REPO_DIR/sddm/install.sh"
 
@@ -152,6 +156,7 @@ do_install() {
   done
   install_toggle_sudo
   install_sddm_sync
+  install_theme_sync
   install_sddm_theme
 
   ok "Install complete."
@@ -181,6 +186,7 @@ do_update() {
   done
   install_toggle_sudo
   install_sddm_sync
+  install_theme_sync
   install_sddm_theme
 
   ok "Update complete."
@@ -253,6 +259,12 @@ do_uninstall() {
   if [ -L "$sddm_link" ] && [ "$(readlink -f "$sddm_link")" = "$(readlink -f "$REPO_DIR/sddm/update-background.sh")" ]; then
     rm "$sddm_link"
     ok "Removed symlink: $sddm_link"
+  fi
+
+  local theme_link="$CONFIG_DIR/quickshell/theme-sync.sh"
+  if [ -L "$theme_link" ] && [ "$(readlink -f "$theme_link")" = "$(readlink -f "$REPO_DIR/scripts/theme-sync.sh")" ]; then
+    rm "$theme_link"
+    ok "Removed symlink: $theme_link"
   fi
 
   ok "Uninstall complete."
