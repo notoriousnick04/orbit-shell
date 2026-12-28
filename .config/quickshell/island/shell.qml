@@ -1261,7 +1261,7 @@ ShellRoot {
             id: pill
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            radius: root.panelOpen ? 24 : height / 2
+            radius: (root.panelOpen || root.hoverExpanded) ? 24 : height / 2
             color: root.cSurface
             border.color: root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong)
             border.width: root.mediaPlaying ? 2 : 1
