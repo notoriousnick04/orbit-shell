@@ -1096,7 +1096,7 @@ ShellRoot {
                 id: statusRow
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 - 5 : 3.5
-                width: statusLayout.implicitWidth
+                width: root.hoverExpanded ? statusLayout.implicitWidth : pill.width
                 height: root.hoverExpanded ? statusLayout.implicitHeight : 18
                 visible: !root.panelOpen
                 opacity: statusShown ? 1 : 0
@@ -1112,74 +1112,6 @@ ShellRoot {
                     id: statusLayout
                     anchors.centerIn: parent
                     spacing: 8
-
-                    // Compact media indicator (when playing, not hovered)
-                    Row {
-                        id: compactMediaRow
-                        property bool shown: false
-                        visible: opacity > 0.01
-                        opacity: (shown && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) ? 1 : 0
-                        spacing: 6
-                        Layout.alignment: Qt.AlignVCenter
-                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                        function updateShown() { if (root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) compactShowTimer.restart(); else { shown = false; compactShowTimer.stop() } }
-                        Component.onCompleted: updateShown()
-                        Connections { target: root; function onHoverExpandedChanged() { compactMediaRow.updateShown() } function onMediaPlayingChanged() { compactMediaRow.updateShown() } function onPanelOpenChanged() { compactMediaRow.updateShown() } }
-                        Timer { id: compactShowTimer; interval: 140; repeat: false; onTriggered: compactMediaRow.shown = true }
-
-                        Item {
-                            width: 18
-                            height: 14
-                            Row {
-                                anchors.bottom: parent.bottom
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                spacing: 2
-                                height: 14
-                                Repeater {
-                                    model: [0, 1, 2, 3]
-                                    delegate: Rectangle {
-                                        required property int modelData
-                                        width: 3
-                                        radius: 1.5
-                                        color: root.accentColor
-                                        anchors.bottom: parent.bottom
-                                        height: 4
-                                        SequentialAnimation on height {
-                                            loops: Animation.Infinite
-                                            running: root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
-                                            NumberAnimation { to: 14; duration: 260 + modelData * 70; easing.type: Easing.InOutQuad }
-                                            NumberAnimation { to: 4; duration: 220 + modelData * 60; easing.type: Easing.InOutQuad }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Item {
-                            id: mediaTitleBox
-                            width: 90
-                            height: mediaTitleText.implicitHeight
-                            clip: true
-                            property real overflow: Math.max(0, mediaTitleText.implicitWidth - width)
-                            Text {
-                                id: mediaTitleText
-                                text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
-                                color: "#dce7dc"
-                                font.pixelSize: 11
-                                font.family: "JetBrainsMono Nerd Font"
-                                x: 0
-                            }
-                            SequentialAnimation {
-                                running: mediaTitleBox.overflow > 0 && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
-                                loops: Animation.Infinite
-                                PropertyAction { target: mediaTitleText; property: "x"; value: 0 }
-                                PauseAnimation { duration: 1200 }
-                                NumberAnimation { target: mediaTitleText; property: "x"; to: -mediaTitleBox.overflow; duration: Math.max(1200, mediaTitleBox.overflow * 35); easing.type: Easing.Linear }
-                                PauseAnimation { duration: 900 }
-                                NumberAnimation { target: mediaTitleText; property: "x"; to: 0; duration: 350; easing.type: Easing.OutCubic }
-                            }
-                        }
-                    }
 
                     // Expanded content (single layout, conditional sections)
                     Column {
@@ -1436,22 +1368,12 @@ ShellRoot {
                         }
                     }
 
-                    Text {
-                        id: chargingBolt
-                        property bool shown: false
-                        visible: opacity > 0.01
-                        opacity: (shown && !root.hoverExpanded && root.hasBattery && root.batteryCharging) ? 1 : 0
-                        text: ""
-                        color: "#7CFF8A"
-                        font.pixelSize: 13
-                        font.family: "JetBrainsMono Nerd Font"
-                        Layout.alignment: Qt.AlignVCenter
-                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                        function updateShown() { if (!root.hoverExpanded && root.hasBattery && root.batteryCharging) boltShowTimer.restart(); else { shown = false; boltShowTimer.stop() } }
-                        Component.onCompleted: updateShown()
-                        Connections { target: root; function onHoverExpandedChanged() { chargingBolt.updateShown() } function onBatteryChargingChanged() { chargingBolt.updateShown() } function onHasBatteryChanged() { chargingBolt.updateShown() } }
-                        Timer { id: boltShowTimer; interval: 140; repeat: false; onTriggered: chargingBolt.shown = true }
-                    }
+
+                }
+
+                Item {
+                    id: compactLayer
+                    anchors.fill: parent
 
                     Text {
                         id: clockLabel
@@ -1463,13 +1385,105 @@ ShellRoot {
                         font.pixelSize: 13
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
-                        Layout.alignment: Qt.AlignVCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.verticalCenter: parent.verticalCenter
                         Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
                         function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
                         Component.onCompleted: updateShown()
                         Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
                         Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
                     }
+                    // Compact media indicator (when playing, not hovered)
+                    Row {
+                        id: compactMediaRow
+                        property bool shown: false
+                        visible: opacity > 0.01
+                        opacity: (shown && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) ? 1 : 0
+                        spacing: 6
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                        function updateShown() { if (root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) compactShowTimer.restart(); else { shown = false; compactShowTimer.stop() } }
+                        Component.onCompleted: updateShown()
+                        Connections { target: root; function onHoverExpandedChanged() { compactMediaRow.updateShown() } function onMediaPlayingChanged() { compactMediaRow.updateShown() } function onPanelOpenChanged() { compactMediaRow.updateShown() } }
+                        Timer { id: compactShowTimer; interval: 140; repeat: false; onTriggered: compactMediaRow.shown = true }
+
+                        Item {
+                            width: 18
+                            height: 14
+                            Row {
+                                anchors.bottom: parent.bottom
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 2
+                                height: 14
+                                Repeater {
+                                    model: [0, 1, 2, 3]
+                                    delegate: Rectangle {
+                                        required property int modelData
+                                        width: 3
+                                        radius: 1.5
+                                        color: root.accentColor
+                                        anchors.bottom: parent.bottom
+                                        height: 4
+                                        SequentialAnimation on height {
+                                            loops: Animation.Infinite
+                                            running: root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
+                                            NumberAnimation { to: 14; duration: 260 + modelData * 70; easing.type: Easing.InOutQuad }
+                                            NumberAnimation { to: 4; duration: 220 + modelData * 60; easing.type: Easing.InOutQuad }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Item {
+                            id: mediaTitleBox
+                            width: Math.max(24, Math.min(90, clockLabel.x - 44))
+                            height: mediaTitleText.implicitHeight
+                            clip: true
+                            property real overflow: Math.max(0, mediaTitleText.implicitWidth - width)
+                            Text {
+                                id: mediaTitleText
+                                text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
+                                color: "#dce7dc"
+                                font.pixelSize: 11
+                                font.family: "JetBrainsMono Nerd Font"
+                                x: 0
+                            }
+                            SequentialAnimation {
+                                running: mediaTitleBox.overflow > 0 && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
+                                loops: Animation.Infinite
+                                PropertyAction { target: mediaTitleText; property: "x"; value: 0 }
+                                PauseAnimation { duration: 1200 }
+                                NumberAnimation { target: mediaTitleText; property: "x"; to: -mediaTitleBox.overflow; duration: Math.max(1200, mediaTitleBox.overflow * 35); easing.type: Easing.Linear }
+                                PauseAnimation { duration: 900 }
+                                NumberAnimation { target: mediaTitleText; property: "x"; to: 0; duration: 350; easing.type: Easing.OutCubic }
+                            }
+                        }
+                    }
+
+
+                    Text {
+                        id: chargingBolt
+                        property bool shown: false
+                        visible: opacity > 0.01
+                        opacity: (shown && !root.hoverExpanded && root.hasBattery && root.batteryCharging) ? 1 : 0
+                        text: ""
+                        color: "#7CFF8A"
+                        font.pixelSize: 13
+                        font.family: "JetBrainsMono Nerd Font"
+                        anchors.left: clockLabel.right
+                        anchors.leftMargin: 6
+                        anchors.verticalCenter: clockLabel.verticalCenter
+                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                        function updateShown() { if (!root.hoverExpanded && root.hasBattery && root.batteryCharging) boltShowTimer.restart(); else { shown = false; boltShowTimer.stop() } }
+                        Component.onCompleted: updateShown()
+                        Connections { target: root; function onHoverExpandedChanged() { chargingBolt.updateShown() } function onBatteryChargingChanged() { chargingBolt.updateShown() } function onHasBatteryChanged() { chargingBolt.updateShown() } }
+                        Timer { id: boltShowTimer; interval: 140; repeat: false; onTriggered: chargingBolt.shown = true }
+                    }
+
+
                 }
             }
             Row {
