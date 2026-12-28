@@ -16,19 +16,55 @@ ColumnLayout {
         if (visible) { forceActiveFocus(); keybindsShowTimer.restart() }
         else { keybindsShown = false; keybindsShowTimer.stop() }
     }
-    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     Timer { id: keybindsShowTimer; interval: 150; repeat: false; onTriggered: keybindsCol.keybindsShown = true }
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
-        Text { text: "󰌌"; color: shellRoot.accentColor; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-        Text { text: "Keybinds"; color: "#f5f5f7"; font.pixelSize: 18; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+        spacing: 10
+
+        Rectangle {
+            width: 28
+            height: 28
+            radius: 9
+            color: shellRoot.cAccentSoft
+            border.width: 1
+            border.color: shellRoot.cAccentLine
+            Text {
+                anchors.centerIn: parent
+                text: "󰌌"
+                color: shellRoot.cAccent
+                font.pixelSize: 14
+                font.family: "JetBrainsMono Nerd Font"
+            }
+        }
+        Text {
+            text: "Keybinds"
+            color: shellRoot.cText
+            font.pixelSize: 16
+            font.family: "JetBrainsMono Nerd Font"
+            font.weight: Font.DemiBold
+        }
         Item { Layout.fillWidth: true }
-        Text { text: "Esc to close"; color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
+        Rectangle {
+            width: escKey.implicitWidth + 16
+            height: 24
+            radius: 8
+            color: shellRoot.cSurfaceInset
+            border.width: 1
+            border.color: shellRoot.cBorder
+            Text {
+                id: escKey
+                anchors.centerIn: parent
+                text: "Esc to close"
+                color: shellRoot.cTextFaint
+                font.pixelSize: 10
+                font.family: "JetBrainsMono Nerd Font"
+            }
+        }
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
+    Rectangle { Layout.fillWidth: true; height: 1; color: shellRoot.cBorder }
 
     Flickable {
         Layout.fillWidth: true
@@ -40,7 +76,7 @@ ColumnLayout {
         Column {
             id: kbList
             width: parent.width
-            spacing: 6
+            spacing: 5
 
             Repeater {
                 model: [
@@ -66,38 +102,39 @@ ColumnLayout {
                 ]
                 delegate: Rectangle {
                     required property var modelData
+                    required property int index
                     width: kbList.width
-                    height: 30
-                    radius: 8
-                    color: "transparent"
+                    height: 32
+                    radius: 10
+                    color: index % 2 === 0 ? shellRoot.cSurfaceRaised : "transparent"
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 6
-                        anchors.rightMargin: 6
+                        anchors.rightMargin: 8
                         spacing: 10
 
                         Rectangle {
                             Layout.preferredWidth: 220
                             Layout.preferredHeight: 24
-                            radius: 6
-                            color: "#202024"
+                            radius: 8
+                            color: shellRoot.cSurfaceInset
                             border.width: 1
-                            border.color: "#33333a"
+                            border.color: shellRoot.cBorderStrong
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData.keys
-                                color: "#e8e8ec"
+                                color: shellRoot.cText
                                 font.pixelSize: 10
                                 font.family: "JetBrainsMono Nerd Font"
-                                font.bold: true
+                                font.weight: Font.DemiBold
                             }
                         }
 
                         Text {
                             Layout.fillWidth: true
                             text: modelData.desc
-                            color: "#b8b8bf"
+                            color: shellRoot.cTextDim
                             font.pixelSize: 11
                             font.family: "JetBrainsMono Nerd Font"
                             elide: Text.ElideRight

@@ -22,6 +22,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 ## Features
 
 - Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
+- Shared accent-derived glass theme across the island and every panel: layered translucent surfaces, accent borders/glow, unified spacing and OutCubic motion; follows the active accent live
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
 - Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets plus a custom hex field

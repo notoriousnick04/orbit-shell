@@ -227,6 +227,27 @@ ShellRoot {
     readonly property int accentCustomIndex: accentOptions.length
     readonly property bool customAccentActive: accentIndex === accentCustomIndex
     readonly property string accentColor: customAccentActive ? customAccent : accentValue(accentIndex)
+
+    // Shared surface tokens (ported from the Orbit SDDM theme). Every island
+    // panel reads these so an accent change repaints the whole shell.
+    readonly property color cAccent: accentColor
+    readonly property color cSurface: "#e614141a"
+    readonly property color cSurfaceRaised: "#f51c1c25"
+    readonly property color cSurfaceInset: "#d90e0e13"
+    readonly property color cHover: "#2a2a34"
+    readonly property color cBorder: "#2e2e39"
+    readonly property color cBorderStrong: "#444450"
+    readonly property color cText: "#f2f2f6"
+    readonly property color cTextDim: "#b9b9c5"
+    readonly property color cTextMuted: "#8d8d99"
+    readonly property color cTextFaint: "#666672"
+    readonly property color cDanger: "#f38ba8"
+    readonly property color cWarn: "#f9e2af"
+    readonly property color cSuccess: "#a6e3a1"
+    readonly property color cAccentSoft: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.15)
+    readonly property color cAccentLine: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.42)
+    readonly property color cAccentGlow: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.24)
+
     onAccentIndexChanged: applyAccent()
     onCustomAccentChanged: if (accentIndex === accentCustomIndex) applyAccent()
 
@@ -1116,17 +1137,42 @@ ShellRoot {
             onClicked: root.closePanels()
         }
 
+        // Soft accent bloom behind the media pill.
+        Rectangle {
+            anchors.fill: pill
+            anchors.margins: -3
+            radius: pill.radius + 3
+            color: "transparent"
+            border.width: 3
+            border.color: root.cAccent
+            opacity: root.mediaPlaying ? 0.22 : 0
+            visible: opacity > 0.01
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        }
+
         Rectangle {
             id: pill
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            radius: root.panelOpen ? 22 : height / 2
-            color: "#18181d"
-            border.color: root.mediaPlaying ? root.accentColor : (root.panelOpen ? "#5f5f66" : "#3a3a42")
+            radius: root.panelOpen ? 24 : height / 2
+            color: root.cSurface
+            border.color: root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong)
             border.width: root.mediaPlaying ? 2 : 1
             clip: true
 
-            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 120 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
+            // Glass sheen: top highlight fading into the panel body.
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.07) }
+                    GradientStop { position: 0.28; color: Qt.rgba(1, 1, 1, 0) }
+                    GradientStop { position: 0.78; color: Qt.rgba(1, 1, 1, 0) }
+                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.12) }
+                }
+            }
+
+            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
             implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 430 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1190,7 +1236,7 @@ ShellRoot {
                                 id: detailsRow
                                 property bool shown: false
                                 property int batteryPercent: parseInt(root.batteryText) || 0
-                                property string batteryColor: root.batteryCharging ? "#7CFF8A" : (batteryPercent <= 10 ? "#FF6B81" : (batteryPercent <= 20 ? "#FFD866" : "#7CFF8A"))
+                                property color batteryColor: root.batteryCharging ? root.cSuccess : (batteryPercent <= 10 ? root.cDanger : (batteryPercent <= 20 ? root.cWarn : root.cSuccess))
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen && root.hasBattery) ? 1 : 0
                                 spacing: 6
@@ -1208,9 +1254,9 @@ ShellRoot {
                                         antialiasing: true
                                         onPaint: {
                                             var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 2.5;
+                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#33333a"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             var pct = Math.max(0, Math.min(100, detailsRow.batteryPercent)) / 100;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = detailsRow.batteryColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
@@ -1218,9 +1264,9 @@ ShellRoot {
                                         Component.onCompleted: requestPaint()
                                     }
                                     Connections { target: detailsRow; function onBatteryPercentChanged() { batteryRing.requestPaint() } function onBatteryColorChanged() { batteryRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: detailsRow.batteryPercent; color: "#f0f0f2"; font.pixelSize: 8; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: detailsRow.batteryPercent; color: root.cText; font.pixelSize: 8; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
                                 }
-                                Text { text: "BAT"; color: "#9a9aa2"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "BAT"; color: root.cTextMuted; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
                             }
 
                             // Volume
@@ -1246,9 +1292,9 @@ ShellRoot {
                                         antialiasing: true
                                         onPaint: {
                                             var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 2.5;
+                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#33333a"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             var pct = Math.max(0, Math.min(150, volumeRow.volumePercent)) / 150;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = volumeRow.volumeColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
@@ -1257,7 +1303,7 @@ ShellRoot {
                                     }
                                     Connections { target: volumeRow; function onVolumePercentChanged() { volumeRing.requestPaint() } function onVolumeColorChanged() { volumeRing.requestPaint() } }
                                     Connections { target: root; function onVolumeTextChanged() { volumeRing.requestPaint() } function onVolumeMutedChanged() { volumeRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: root.volumeIcon; color: "#f0f0f2"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                    Text { anchors.centerIn: parent; text: root.volumeIcon; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                                 }
                             }
 
@@ -1283,9 +1329,9 @@ ShellRoot {
                                         antialiasing: true
                                         onPaint: {
                                             var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 2.5;
+                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#33333a"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             var pct = Math.max(0, Math.min(100, root.brightnessValue)) / 100;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = brightnessRow.brightnessColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
@@ -1293,7 +1339,7 @@ ShellRoot {
                                         Component.onCompleted: requestPaint()
                                     }
                                     Connections { target: root; function onBrightnessValueChanged() { brightnessRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: "󰃠"; color: "#f0f0f2"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                    Text { anchors.centerIn: parent; text: "󰃠"; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                                 }
                             }
 
@@ -1321,15 +1367,15 @@ ShellRoot {
                                         antialiasing: true
                                         onPaint: {
                                             var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 2.5;
+                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#33333a"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             ctx.strokeStyle = wifiRow.wifiColor; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI * 1.5, false); ctx.stroke();
                                         }
                                         Component.onCompleted: requestPaint()
                                     }
                                     Connections { target: wifiRow; function onWifiColorChanged() { wifiRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: wifiRow.wifiIcon; color: "#f0f0f2"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                    Text { anchors.centerIn: parent; text: wifiRow.wifiIcon; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                                 }
                             }
                         }
@@ -1348,7 +1394,7 @@ ShellRoot {
                             Timer { id: mediaShowTimer; interval: 150; repeat: false; onTriggered: mediaHoverRow.shown = true }
 
                             Rectangle {
-                                width: 30; height: 30; radius: 8; color: "#2a2a30"; clip: true
+                                width: 34; height: 34; radius: 10; color: root.cSurfaceInset; border.width: 1; border.color: root.cBorder; clip: true
                                 Image {
                                     anchors.fill: parent
                                     source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
@@ -1376,7 +1422,7 @@ ShellRoot {
                                     Text {
                                         id: hoverTitleText
                                         text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
-                                        color: "#f5f5f7"
+                                        color: root.cText
                                         font.pixelSize: 11
                                         font.family: "JetBrainsMono Nerd Font"
                                         x: 0
@@ -1401,7 +1447,7 @@ ShellRoot {
                                     Text {
                                         id: hoverArtistText
                                         text: root.mediaArtist !== "" ? root.mediaArtist : "Unknown artist"
-                                        color: "#9a9aa2"
+                                        color: root.cTextMuted
                                         font.pixelSize: 10
                                         font.family: "JetBrainsMono Nerd Font"
                                         x: 0
@@ -1421,9 +1467,9 @@ ShellRoot {
                             Row {
                                 spacing: 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                Text { text: "󰒮"; color: prevMa.containsMouse ? "#ffffff" : "#d6d6db"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous() } }
-                                Text { text: root.mediaPlaying ? "󰏤" : "󰐊"; color: playMa.containsMouse ? "#ffffff" : "#d6d6db"; font.pixelSize: 15; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying() } }
-                                Text { text: "󰒭"; color: nextMa.containsMouse ? "#ffffff" : "#d6d6db"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next() } }
+                                Text { text: "󰒮"; color: prevMa.containsMouse ? root.cAccent : root.cTextDim; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous() } }
+                                Text { text: root.mediaPlaying ? "󰏤" : "󰐊"; color: playMa.containsMouse ? root.cAccent : root.cText; font.pixelSize: 15; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying() } }
+                                Text { text: "󰒭"; color: nextMa.containsMouse ? root.cAccent : root.cTextDim; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next() } }
                             }
                         }
                     }
@@ -1441,7 +1487,7 @@ ShellRoot {
                         visible: opacity > 0.01
                         opacity: (!root.hoverExpanded && shown) ? 1 : 0
                         text: root.clockText
-                        color: "#f5f5f7"
+                        color: root.cText
                         font.pixelSize: 13
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
@@ -1510,7 +1556,7 @@ ShellRoot {
                             Text {
                                 id: mediaTitleText
                                 text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
-                                color: "#dce7dc"
+                                color: root.cTextDim
                                 font.pixelSize: 11
                                 font.family: "JetBrainsMono Nerd Font"
                                 x: 0
@@ -1534,7 +1580,7 @@ ShellRoot {
                         visible: opacity > 0.01
                         opacity: (shown && !root.hoverExpanded && root.hasBattery && root.batteryCharging) ? 1 : 0
                         text: ""
-                        color: "#7CFF8A"
+                        color: root.cSuccess
                         font.pixelSize: 13
                         font.family: "JetBrainsMono Nerd Font"
                         anchors.left: clockLabel.right
@@ -1553,18 +1599,21 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 2.5 : 1)
-                height: 6
+                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 3 : 1.5)
+                height: 5
                 spacing: 4
                 visible: !root.panelOpen && Hyprland.workspaces.values.length > 0
                 Repeater {
                     model: Hyprland.workspaces
                     delegate: Rectangle {
                         required property var modelData
-                        width: 6
-                        height: 6
-                        radius: 1.5
-                        color: modelData.focused ? root.accentColor : "#66666e"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: modelData.focused ? 18 : 5
+                        height: 5
+                        radius: 2.5
+                        color: modelData.focused ? root.cAccent : root.cTextFaint
+                        Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
                 }
             }

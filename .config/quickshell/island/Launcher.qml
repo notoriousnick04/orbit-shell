@@ -6,147 +6,229 @@ ColumnLayout {
     id: launcherCol
     required property var shellRoot
     function focusInput() { searchInput.forceActiveFocus() }
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 10
-                visible: shellRoot.launcherOpen
-                opacity: launcherShown ? 1 : 0
-                property bool launcherShown: false
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                onVisibleChanged: {
-                    if (visible) launcherShowTimer.restart()
-                    else { launcherShown = false; launcherShowTimer.stop() }
-                }
-                Timer { id: launcherShowTimer; interval: 150; repeat: false; onTriggered: launcherCol.launcherShown = true }
+    anchors.fill: parent
+    anchors.margins: 14
+    spacing: 10
+    visible: shellRoot.launcherOpen
+    opacity: launcherShown ? 1 : 0
+    property bool launcherShown: false
+    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    onVisibleChanged: {
+        if (visible) launcherShowTimer.restart()
+        else { launcherShown = false; launcherShowTimer.stop() }
+    }
+    Timer { id: launcherShowTimer; interval: 150; repeat: false; onTriggered: launcherCol.launcherShown = true }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    Text { text: "󰍉"; color: "#a0a0a8"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: 44
+        radius: 14
+        color: shellRoot.cSurfaceInset
+        border.width: 1
+        border.color: searchInput.activeFocus ? shellRoot.cAccentLine : shellRoot.cBorder
+        Behavior on border.color { ColorAnimation { duration: 120 } }
 
-                    TextInput {
-                        id: searchInput
-                        Layout.fillWidth: true
-                        text: shellRoot.searchText
-                        color: "#f5f5f7"
-                        selectionColor: "#558ab4f8"
-                        selectedTextColor: "#ffffff"
-                        font.pixelSize: 15
-                        font.family: "JetBrainsMono Nerd Font"
-                        focus: shellRoot.launcherOpen
-                        onTextChanged: {
-                            if (shellRoot.searchText !== text) {
-                                shellRoot.searchText = text
-                                shellRoot.selectedIndex = 0
-                            }
-                        }
-                        onVisibleChanged: {
-                            if (visible) {
-                                text = ""
-                                forceActiveFocus()
-                            }
-                        }
-                        Keys.onDownPressed: { if (shellRoot.appResults.length > 0) shellRoot.selectedIndex = Math.min(shellRoot.selectedIndex + 1, shellRoot.appResults.length - 1) }
-                        Keys.onUpPressed: { if (shellRoot.selectedIndex > 0) shellRoot.selectedIndex = shellRoot.selectedIndex - 1 }
-                        Keys.onReturnPressed: shellRoot.launchSelected()
-                        Keys.onEnterPressed: shellRoot.launchSelected()
-                        Keys.onEscapePressed: shellRoot.closeLauncher()
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 10
+            spacing: 10
+
+            Text {
+                text: "󰍉"
+                color: searchInput.activeFocus ? shellRoot.cAccent : shellRoot.cTextMuted
+                font.pixelSize: 16
+                font.family: "JetBrainsMono Nerd Font"
+                Behavior on color { ColorAnimation { duration: 120 } }
+            }
+
+            TextInput {
+                id: searchInput
+                Layout.fillWidth: true
+                text: shellRoot.searchText
+                color: shellRoot.cText
+                selectionColor: shellRoot.cAccent
+                selectedTextColor: "#16161c"
+                font.pixelSize: 14
+                font.family: "JetBrainsMono Nerd Font"
+                focus: shellRoot.launcherOpen
+                clip: true
+                onTextChanged: {
+                    if (shellRoot.searchText !== text) {
+                        shellRoot.searchText = text
+                        shellRoot.selectedIndex = 0
                     }
-
-                    Text { text: shellRoot.clockText; color: "#8a8a90"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                 }
+                onVisibleChanged: {
+                    if (visible) {
+                        text = ""
+                        forceActiveFocus()
+                    }
+                }
+                Keys.onDownPressed: { if (shellRoot.appResults.length > 0) shellRoot.selectedIndex = Math.min(shellRoot.selectedIndex + 1, shellRoot.appResults.length - 1) }
+                Keys.onUpPressed: { if (shellRoot.selectedIndex > 0) shellRoot.selectedIndex = shellRoot.selectedIndex - 1 }
+                Keys.onReturnPressed: shellRoot.launchSelected()
+                Keys.onEnterPressed: shellRoot.launchSelected()
+                Keys.onEscapePressed: shellRoot.closeLauncher()
+            }
 
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
+            Text {
+                visible: searchInput.text === ""
+                text: "Search apps"
+                color: shellRoot.cTextFaint
+                font.pixelSize: 13
+                font.family: "JetBrainsMono Nerd Font"
+            }
 
-                ListView {
-                    id: appList
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, 320)
-                    implicitHeight: Math.min(contentHeight, 320)
-                    clip: true
-                    spacing: 2
-                    boundsBehavior: Flickable.StopAtBounds
-                    interactive: contentHeight > height
-                    model: shellRoot.appResults
-                    currentIndex: shellRoot.selectedIndex
-                    highlightFollowsCurrentItem: true
-                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            Text {
+                text: shellRoot.clockText
+                color: shellRoot.cTextMuted
+                font.pixelSize: 12
+                font.family: "JetBrainsMono Nerd Font"
+            }
+        }
+    }
 
-                    delegate: Rectangle {
-                        required property var modelData
-                        required property int index
-                        width: appList.width
-                        height: 34
-                        radius: 10
-                        color: index === shellRoot.selectedIndex ? "#3a3a42" : "transparent"
+    ListView {
+        id: appList
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(contentHeight, 328)
+        implicitHeight: Math.min(contentHeight, 328)
+        clip: true
+        spacing: 3
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        model: shellRoot.appResults
+        currentIndex: shellRoot.selectedIndex
+        highlightFollowsCurrentItem: true
+        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                        RowLayout {
+        delegate: Rectangle {
+            id: appRow
+            required property var modelData
+            required property int index
+            width: appList.width
+            height: 40
+            radius: 12
+            color: index === shellRoot.selectedIndex ? shellRoot.cAccentSoft
+                 : (rowHover.containsMouse ? shellRoot.cHover : "transparent")
+            border.width: index === shellRoot.selectedIndex ? 1 : 0
+            border.color: shellRoot.cAccentLine
+            Behavior on color { ColorAnimation { duration: 100 } }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.leftMargin: 5
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3
+                height: 18
+                radius: 1.5
+                color: shellRoot.cAccent
+                visible: index === shellRoot.selectedIndex
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 15
+                anchors.rightMargin: 12
+                spacing: 10
+
+                Rectangle {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    radius: 9
+                    color: index === shellRoot.selectedIndex ? Qt.rgba(1, 1, 1, 0.06) : shellRoot.cSurfaceRaised
+                    border.width: 1
+                    border.color: index === shellRoot.selectedIndex ? shellRoot.cAccentLine : shellRoot.cBorder
+
+                    Item {
+                        anchors.centerIn: parent
+                        width: 18
+                        height: 18
+
+                        Image {
+                            id: appIcon
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 10
-
-                            Item {
-                                Layout.preferredWidth: 18
-                                Layout.preferredHeight: 18
-                                Image {
-                                    id: appIcon
-                                    anchors.fill: parent
-                                    source: {
-                                        var icon = modelData.icon || ""
-                                        if (icon === "") return ""
-                                        if (icon.indexOf("/") === 0) return "file://" + icon
-                                        return Quickshell.iconPath(icon, "")
-                                    }
-                                    sourceSize.width: 18
-                                    sourceSize.height: 18
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                    visible: status === Image.Ready
-                                }
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: !appIcon.visible
-                                    text: "󰣆"
-                                    color: "#d6d6db"
-                                    font.pixelSize: 14
-                                    font.family: "JetBrainsMono Nerd Font"
-                                }
+                            source: {
+                                var icon = modelData.icon || ""
+                                if (icon === "") return ""
+                                if (icon.indexOf("/") === 0) return "file://" + icon
+                                return Quickshell.iconPath(icon, "")
                             }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.name || ""
-                                color: index === shellRoot.selectedIndex ? "#ffffff" : "#d6d6db"
-                                font.pixelSize: 13
-                                font.family: "JetBrainsMono Nerd Font"
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                text: modelData.genericName || ""
-                                color: "#7a7a82"
-                                font.pixelSize: 11
-                                font.family: "JetBrainsMono Nerd Font"
-                                elide: Text.ElideRight
-                            }
+                            sourceSize.width: 18
+                            sourceSize.height: 18
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            visible: status === Image.Ready
                         }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: shellRoot.selectedIndex = index
-                            onClicked: { shellRoot.selectedIndex = index; shellRoot.launchSelected() }
+                        Text {
+                            anchors.centerIn: parent
+                            visible: !appIcon.visible
+                            text: "󰣆"
+                            color: shellRoot.cTextDim
+                            font.pixelSize: 14
+                            font.family: "JetBrainsMono Nerd Font"
                         }
                     }
                 }
 
                 Text {
-                    visible: shellRoot.launcherOpen && shellRoot.appResults.length === 0
-                    text: "No apps found"
-                    color: "#7a7a82"
-                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                    text: modelData.name || ""
+                    color: index === shellRoot.selectedIndex ? shellRoot.cText : shellRoot.cTextDim
+                    font.pixelSize: 13
                     font.family: "JetBrainsMono Nerd Font"
-                    Layout.alignment: Qt.AlignHCenter
+                    font.weight: index === shellRoot.selectedIndex ? Font.DemiBold : Font.Normal
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.maximumWidth: 170
+                    text: modelData.genericName || ""
+                    color: shellRoot.cTextFaint
+                    font.pixelSize: 11
+                    font.family: "JetBrainsMono Nerd Font"
+                    elide: Text.ElideRight
                 }
             }
 
+            MouseArea {
+                id: rowHover
+                anchors.fill: parent
+                hoverEnabled: true
+                onEntered: shellRoot.selectedIndex = index
+                onClicked: { shellRoot.selectedIndex = index; shellRoot.launchSelected() }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: shellRoot.launcherOpen && shellRoot.appResults.length === 0
+        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: 18
+        width: 280
+        height: 92
+        radius: 16
+        color: shellRoot.cSurfaceInset
+        border.width: 1
+        border.color: shellRoot.cBorder
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 6
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "󰍉"
+                color: shellRoot.cTextFaint
+                font.pixelSize: 22
+                font.family: "JetBrainsMono Nerd Font"
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "No apps found"
+                color: shellRoot.cTextMuted
+                font.pixelSize: 12
+                font.family: "JetBrainsMono Nerd Font"
+            }
+        }
+    }
+}

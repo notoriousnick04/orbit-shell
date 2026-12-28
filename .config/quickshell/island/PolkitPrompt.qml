@@ -15,32 +15,54 @@ Column {
         if (visible) { forceActiveFocus(); polkitPassInput.forceActiveFocus(); polkitCol.polkitShown = true }
         else { polkitShown = false }
     }
-    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
     Row {
-        spacing: 8
-        Text { text: "󰌾"; color: shellRoot.accentColor; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
-        Text { text: "Authentication required"; color: "#f5f5f7"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-    }
-
-    Text {
-        width: parent.width
-        text: shellRoot.polkitMessage
-        color: "#b8b8bf"
-        font.pixelSize: 11
-        font.family: "JetBrainsMono Nerd Font"
-        wrapMode: Text.WordWrap
-        maximumLineCount: 2
-        elide: Text.ElideRight
+        spacing: 10
+        Rectangle {
+            width: 28
+            height: 28
+            radius: 9
+            color: shellRoot.cAccentSoft
+            border.width: 1
+            border.color: shellRoot.cAccentLine
+            Text {
+                anchors.centerIn: parent
+                text: "󰌾"
+                color: shellRoot.cAccent
+                font.pixelSize: 14
+                font.family: "JetBrainsMono Nerd Font"
+            }
+        }
+        Column {
+            spacing: 1
+            anchors.verticalCenter: parent.verticalCenter
+            Text {
+                text: "Authentication required"
+                color: shellRoot.cText
+                font.pixelSize: 13
+                font.family: "JetBrainsMono Nerd Font"
+                font.weight: Font.DemiBold
+            }
+            Text {
+                text: shellRoot.polkitMessage
+                color: shellRoot.cTextMuted
+                font.pixelSize: 10
+                font.family: "JetBrainsMono Nerd Font"
+                elide: Text.ElideRight
+                width: Math.min(implicitWidth, 300)
+            }
+        }
     }
 
     Rectangle {
         width: parent.width
-        height: 38
-        radius: 10
-        color: "#1b1b20"
+        height: 42
+        radius: 12
+        color: shellRoot.cSurfaceInset
         border.width: 1
-        border.color: polkitPassInput.activeFocus ? shellRoot.accentColor : "#2a2a31"
+        border.color: polkitPassInput.activeFocus ? shellRoot.cAccentLine : shellRoot.cBorder
+        Behavior on border.color { ColorAnimation { duration: 120 } }
 
         Row {
             anchors.fill: parent
@@ -48,17 +70,23 @@ Column {
             anchors.rightMargin: 12
             spacing: 8
 
-            Text { text: "󰟵"; color: "#888892"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                text: "󰟵"
+                color: polkitPassInput.activeFocus ? shellRoot.cAccent : shellRoot.cTextFaint
+                font.pixelSize: 14
+                font.family: "JetBrainsMono Nerd Font"
+                anchors.verticalCenter: parent.verticalCenter
+            }
 
             Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 30
-                height: polkitPassInput.implicitHeight
+                height: 20
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: shellRoot.polkitPrompt
-                    color: "#66666e"
+                    color: shellRoot.cTextFaint
                     font.pixelSize: 12
                     font.family: "JetBrainsMono Nerd Font"
                     visible: !polkitPassInput.text && !polkitPassInput.activeFocus
@@ -68,10 +96,10 @@ Column {
                     id: polkitPassInput
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
-                    color: "#f0f0f2"
+                    color: shellRoot.cText
                     focus: shellRoot.polkitOpen
-                    selectionColor: "#44444c"
-                    selectedTextColor: "#ffffff"
+                    selectionColor: shellRoot.cAccent
+                    selectedTextColor: "#16161c"
                     font.pixelSize: 12
                     font.family: "JetBrainsMono Nerd Font"
                     clip: true
@@ -90,7 +118,7 @@ Column {
         visible: shellRoot.polkitSupp !== ""
         width: parent.width
         text: shellRoot.polkitSupp
-        color: shellRoot.polkitSuppError ? "#f38ba8" : "#a6adc8"
+        color: shellRoot.polkitSuppError ? shellRoot.cDanger : shellRoot.cTextMuted
         font.pixelSize: 10
         font.family: "JetBrainsMono Nerd Font"
         wrapMode: Text.WordWrap
@@ -101,23 +129,53 @@ Column {
         anchors.right: parent.right
 
         Rectangle {
-            width: cancelPolkitText.implicitWidth + 20
-            height: 30
-            radius: 8
-            color: cancelPolkitMa.containsMouse ? "#2a2a31" : "#1f1f24"
+            width: cancelPolkitText.implicitWidth + 24
+            height: 32
+            radius: 10
+            color: cancelPolkitMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceInset
             border.width: 1
-            border.color: "#33333a"
-            Text { id: cancelPolkitText; anchors.centerIn: parent; text: "Cancel"; color: "#d6d6db"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-            MouseArea { id: cancelPolkitMa; anchors.fill: parent; hoverEnabled: true; onClicked: shellRoot.closePolkit(true) }
+            border.color: cancelPolkitMa.containsMouse ? shellRoot.cBorderStrong : shellRoot.cBorder
+            Text {
+                id: cancelPolkitText
+                anchors.centerIn: parent
+                text: "Cancel"
+                color: shellRoot.cTextDim
+                font.pixelSize: 11
+                font.family: "JetBrainsMono Nerd Font"
+            }
+            MouseArea {
+                id: cancelPolkitMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: shellRoot.closePolkit(true)
+            }
         }
 
         Rectangle {
-            width: authPolkitText.implicitWidth + 20
-            height: 30
-            radius: 8
-            color: authPolkitMa.containsMouse ? "#b7f5b0" : shellRoot.accentColor
-            Text { id: authPolkitText; anchors.centerIn: parent; text: "Authenticate"; color: "#111116"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
-            MouseArea { id: authPolkitMa; anchors.fill: parent; hoverEnabled: true; onClicked: shellRoot.submitPolkit() }
+            width: authPolkitText.implicitWidth + 26
+            height: 32
+            radius: 10
+            color: authPolkitMa.containsMouse ? Qt.lighter(shellRoot.cAccent, 1.08) : shellRoot.cAccent
+            scale: authPolkitMa.pressed ? 0.97 : 1
+            Behavior on scale { NumberAnimation { duration: 90 } }
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Text {
+                id: authPolkitText
+                anchors.centerIn: parent
+                text: "Authenticate"
+                color: "#15151b"
+                font.pixelSize: 11
+                font.family: "JetBrainsMono Nerd Font"
+                font.weight: Font.Bold
+            }
+            MouseArea {
+                id: authPolkitMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: shellRoot.submitPolkit()
+            }
         }
     }
 }
