@@ -1045,14 +1045,13 @@ ShellRoot {
             }
 
             // Status row
-            Item {
+            Column {
                 id: statusRow
                 anchors.centerIn: parent
                 visible: !root.panelOpen
                 opacity: statusShown ? 1 : 0
                 property bool statusShown: !root.panelOpen
-                implicitWidth: statusLayout.implicitWidth
-                implicitHeight: statusLayout.implicitHeight
+                spacing: 4
                 Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 onVisibleChanged: {
                     if (visible) statusShowTimer.restart()
@@ -1405,26 +1404,37 @@ ShellRoot {
                         Timer { id: boltShowTimer; interval: 140; repeat: false; onTriggered: chargingBolt.shown = true }
                     }
 
-                    Column {
-                        spacing: 2
-                        Text {
-                            id: clockLabel
-                            property bool shown: true
-                            visible: opacity > 0.01
-                            opacity: (!root.hoverExpanded && shown) ? 1 : 0
-                            text: root.clockText
-                            color: "#f5f5f7"
-                            font.pixelSize: 13
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.bold: true
-                            Layout.alignment: Qt.AlignVCenter
-                            Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                            function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
-                            Component.onCompleted: updateShown()
-                            Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
-                            Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
+                    Text {
+                        id: clockLabel
+                        property bool shown: true
+                        visible: opacity > 0.01
+                        opacity: (!root.hoverExpanded && shown) ? 1 : 0
+                        text: root.clockText
+                        color: "#f5f5f7"
+                        font.pixelSize: 13
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.bold: true
+                        Layout.alignment: Qt.AlignVCenter
+                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                        function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
+                        Component.onCompleted: updateShown()
+                        Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
+                        Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
+                    }
+                }
+                Row {
+                    id: workspaceGlyphRow
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 4
+                    visible: root.workspaces.length > 0
+                    Repeater {
+                        model: root.workspaces
+                        delegate: Rectangle {
+                            width: 6
+                            height: 6
+                            radius: 1.5
+                            color: "#66666e"
                         }
-                        Text { text: "WS: " + (root.workspaces.length > 0 ? root.workspaces.join(" ") : ""); color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; visible: clockLabel.visible }
                     }
                 }
             }
