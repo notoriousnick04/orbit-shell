@@ -139,6 +139,7 @@ ShellRoot {
     property int wallhavenIndex: 0
     property bool wallhavenLoading: false
     property string wallhavenStatus: ""
+    property bool wallhavenApplyAfter: false
     property string settingsSection: "network" // network, bluetooth, appearance, defaults, system
     property string settingsFocus: "sidebar" // sidebar, content
     property int settingsSideIndex: 0
@@ -337,9 +338,13 @@ ShellRoot {
         wallpaperPickerOpen = true
         wallpaperIndex = Math.max(0, wallpaperFiles.indexOf(wallpaperPath))
         loadSavedWallpaper.running = true
+        refreshWallpapers()
+    }
+    function closeWallpaperPicker() { wallpaperPickerOpen = false; wallpaperDownloadMode = false; wallhavenQuery = ""; wallhavenResults = []; wallhavenStatus = ""; wallhavenApplyAfter = false }
+    function refreshWallpapers() {
+        loadWallpapers.running = false
         loadWallpapers.running = true
     }
-    function closeWallpaperPicker() { wallpaperPickerOpen = false; wallpaperDownloadMode = false; wallhavenQuery = ""; wallhavenResults = []; wallhavenStatus = "" }
     function toggleWallpaperPicker() {
         if (wallpaperPickerOpen) closeWallpaperPicker()
         else openWallpaperPicker()
@@ -366,7 +371,7 @@ ShellRoot {
         wallhavenSearchCmd.command = ["sh", "-c", "curl -fsSL --get 'https://wallhaven.cc/api/v1/search' --data-urlencode " + shellQuote("q=" + q) + " --data-urlencode 'purity=110' --data-urlencode 'sorting=relevance' --data-urlencode 'atleast=1920x1080' --data-urlencode 'ratios=16x9' --data-urlencode 'page=1' | python3 -c \"import sys,json; d=json.load(sys.stdin); [print((x.get('thumbs',{}).get('small','') or '')+'|'+(x.get('path','') or '')+'|'+(x.get('id','') or '')) for x in d.get('data',[])]\""]
         wallhavenSearchCmd.running = true
     }
-    function downloadWallhaven(item) {
+    function downloadWallhaven(item, applyAfter) {
         if (!item) return
         var parts = String(item).split("|")
         var full = parts[1] || ""
@@ -374,10 +379,12 @@ ShellRoot {
         if (full === "") return
         var ext = full.split(".").pop() || "jpg"
         var out = wallpaperDir + "/wallhaven-" + id + "." + ext
+        wallhavenApplyAfter = !!applyAfter
+        wallhavenDownloadCmd.downloadedPath = ""
         wallhavenLoading = true
-        wallhavenStatus = "Downloading..."
+        wallhavenStatus = applyAfter ? "Downloading and setting..." : "Downloading..."
         wallhavenDownloadCmd.running = false
-        wallhavenDownloadCmd.command = ["sh", "-c", "mkdir -p " + shellQuote(wallpaperDir) + " && curl -fsSL -o " + shellQuote(out) + " " + shellQuote(full) + " && echo " + shellQuote(out)]
+        wallhavenDownloadCmd.command = ["sh", "-c", "mkdir -p " + shellQuote(wallpaperDir) + " && curl -fsSL --retry 2 -o " + shellQuote(out) + " " + shellQuote(full) + " && printf '%s\\n' " + shellQuote(out) + " || { rm -f -- " + shellQuote(out) + "; exit 1; }"]
         wallhavenDownloadCmd.running = true
     }
 
@@ -443,11 +450,33 @@ ShellRoot {
         closeLauncher()
     }
 
-    function setWallpaper(path) {
-        wallpaperPath = path
+    function saveWallpaperPath(path) {
         saveWallpaper.command = ["sh", "-c", "mkdir -p " + shellQuote(configHome + "/quickshell") + " && printf '%s' " + shellQuote(path) + " > " + shellQuote(configHome + "/quickshell/wallpaper.txt")]
         saveWallpaper.running = true
+    }
+    function setWallpaper(path) {
+        wallpaperPath = path
+        saveWallpaperPath(path)
         closeWallpaperPicker()
+    }
+    // Re-anchor selection after any list refresh and heal a deleted/missing active wallpaper.
+    function syncWallpaperSelection(list) {
+        var files = list || wallpaperFiles
+        var idx = files.indexOf(wallpaperPath)
+        if (idx >= 0) {
+            if (wallpaperIndex < 0 || wallpaperIndex >= files.length) wallpaperIndex = idx
+            return
+        }
+        wallpaperIndex = Math.max(0, Math.min(wallpaperIndex, files.length - 1))
+        if (wallpaperPath === "") return
+        if (files.length > 0) {
+            var p = files[wallpaperIndex]
+            wallpaperPath = p
+            saveWallpaperPath(p)
+        } else {
+            wallpaperPath = ""
+            saveWallpaperPath("")
+        }
     }
 
     function shellQuote(s) {
@@ -775,7 +804,9 @@ ShellRoot {
         stdout: SplitParser {
             onRead: function(line) {
                 var p = line.trim()
-                if (p !== "") root.wallpaperPath = p
+                if (p === "") return
+                root.wallpaperPath = p
+                if (root.wallpaperFiles.length > 0 && root.wallpaperFiles.indexOf(p) < 0) root.syncWallpaperSelection()
             }
         }
         Component.onCompleted: running = true
@@ -852,24 +883,30 @@ ShellRoot {
 
     Process {
         id: wallhavenDownloadCmd
+        property string downloadedPath: ""
         stdout: SplitParser {
             onRead: function(line) {
                 var p = (line || "").trim()
-                if (p !== "") root.wallhavenStatus = "Downloaded: " + p.split("/").pop()
+                if (p === "") return
+                wallhavenDownloadCmd.downloadedPath = p
+                root.wallhavenStatus = "Downloaded: " + p.split("/").pop()
             }
         }
-        onExited: function() {
+        onExited: function(exitCode) {
             root.wallhavenLoading = false
-            loadWallpapers.running = false
-            loadWallpapers.running = true
+            var ok = exitCode === 0 && downloadedPath !== ""
+            if (!ok) root.wallhavenStatus = "Download failed"
+            var apply = root.wallhavenApplyAfter && ok
+            root.wallhavenApplyAfter = false
+            if (apply) root.setWallpaper(downloadedPath)
+            root.refreshWallpapers()
         }
     }
 
     Process {
         id: wallpaperDeleteCmd
         onExited: function() {
-            loadWallpapers.running = false
-            loadWallpapers.running = true
+            root.refreshWallpapers()
         }
     }
 
@@ -886,12 +923,22 @@ ShellRoot {
         onRunningChanged: {
             if (running) files = []
             else {
-                root.wallpaperFiles = files.slice()
-                var idx = root.wallpaperFiles.indexOf(root.wallpaperPath)
-                if (idx >= 0) root.wallpaperIndex = idx
-                else root.wallpaperIndex = Math.max(0, Math.min(root.wallpaperIndex, root.wallpaperFiles.length - 1))
+                var next = files.slice()
+                var prev = root.wallpaperFiles
+                var same = prev.length === next.length
+                if (same) for (var i = 0; i < next.length; i++) if (prev[i] !== next[i]) { same = false; break }
+                if (!same) root.wallpaperFiles = next
+                root.syncWallpaperSelection(next)
             }
         }
+    }
+
+    // Keep the local picker in step with files dropped/removed outside the shell.
+    Timer {
+        interval: 2500
+        repeat: true
+        running: root.wallpaperPickerOpen && !root.wallpaperDownloadMode
+        onTriggered: root.refreshWallpapers()
     }
 
     Timer {

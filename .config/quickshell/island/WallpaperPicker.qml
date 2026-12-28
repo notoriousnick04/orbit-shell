@@ -35,6 +35,8 @@ Item {
         if (deleteConfirmYes) confirmDelete()
         else cancelDelete()
     }
+    function localColumns() { return Math.max(1, Math.floor(wallGrid.width / wallGrid.cellWidth)) }
+    function wallhavenColumns() { return Math.max(1, Math.floor(wallhavenGrid.width / wallhavenGrid.cellWidth)) }
 
     Keys.onEscapePressed: {
         if (confirmDeletePath !== "") { cancelDelete(); return }
@@ -54,8 +56,8 @@ Item {
         if (confirmDeletePath !== "") { deleteConfirmYes = true; return }
         if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + 1)
     }
-    Keys.onUpPressed: { if (confirmDeletePath === "" && !shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperIndex - 3) }
-    Keys.onDownPressed: { if (confirmDeletePath === "" && !shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + 3) }
+    Keys.onUpPressed: { if (confirmDeletePath === "" && !shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperIndex - localColumns()) }
+    Keys.onDownPressed: { if (confirmDeletePath === "" && !shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + localColumns()) }
     Keys.onReturnPressed: {
         if (confirmDeletePath !== "") { activateConfirm(); return }
         if (!shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length > 0) shellRoot.setWallpaper(shellRoot.wallpaperFiles[Math.max(0, Math.min(shellRoot.wallpaperIndex, shellRoot.wallpaperFiles.length - 1))])
@@ -134,8 +136,8 @@ Item {
                             onVisibleChanged: if (visible) forceActiveFocus()
                             Keys.onTabPressed: shellRoot.closeWallpaperDownload()
                             Keys.onEscapePressed: shellRoot.closeWallpaperDownload()
-                            Keys.onDownPressed: shellRoot.wallhavenIndex = Math.min(shellRoot.wallhavenResults.length - 1, shellRoot.wallhavenIndex + 3)
-                            Keys.onUpPressed: shellRoot.wallhavenIndex = Math.max(0, shellRoot.wallhavenIndex - 3)
+                            Keys.onDownPressed: shellRoot.wallhavenIndex = Math.min(shellRoot.wallhavenResults.length - 1, shellRoot.wallhavenIndex + pickerRoot.wallhavenColumns())
+                            Keys.onUpPressed: shellRoot.wallhavenIndex = Math.max(0, shellRoot.wallhavenIndex - pickerRoot.wallhavenColumns())
                             Keys.onLeftPressed: shellRoot.wallhavenIndex = Math.max(0, shellRoot.wallhavenIndex - 1)
                             Keys.onRightPressed: shellRoot.wallhavenIndex = Math.min(shellRoot.wallhavenResults.length - 1, shellRoot.wallhavenIndex + 1)
                             Keys.onReturnPressed: function(event) { if (event.modifiers & Qt.ControlModifier) { shellRoot.searchWallhaven() } else if (shellRoot.wallhavenResults.length > 0) { shellRoot.downloadWallhaven(shellRoot.wallhavenResults[Math.max(0, Math.min(shellRoot.wallhavenIndex, shellRoot.wallhavenResults.length - 1))]) } else { shellRoot.searchWallhaven() } }
@@ -176,7 +178,7 @@ Item {
                 GridView {
                     id: wallhavenGrid
                     Layout.fillWidth: true
-                    visible: shellRoot.wallpaperDownloadMode
+                    visible: shellRoot.wallpaperDownloadMode && shellRoot.wallhavenResults.length > 0
                     enabled: visible
                     Layout.preferredHeight: visible ? Math.min(contentHeight, 320) : 0
                     implicitHeight: visible ? Math.min(contentHeight, 320) : 0
@@ -208,7 +210,23 @@ Item {
                             border.width: (shellRoot.wallhavenIndex === index) ? 2 : 1
                             clip: true
 
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                radius: 10
+                                color: "#1c1c22"
+                                visible: whImg.status !== Image.Ready
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: whImg.status === Image.Error ? "󰋩" : "󰉏"
+                                    color: whImg.status === Image.Error ? "#6a6a72" : "#4a4a52"
+                                    font.pixelSize: whImg.status === Image.Error ? 22 : 16
+                                    font.family: "JetBrainsMono Nerd Font"
+                                }
+                            }
+
                             Image {
+                                id: whImg
                                 anchors.fill: parent
                                 anchors.margins: 2
                                 source: thumbUrl
@@ -217,6 +235,29 @@ Item {
                                 cache: true
                                 sourceSize.width: 320
                                 sourceSize.height: 180
+                                opacity: status === Image.Ready ? 1 : 0
+                            }
+
+                            Rectangle {
+                                visible: whHover.containsMouse || shellRoot.wallhavenIndex === index
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                width: setLabel.implicitWidth + 16
+                                height: 22
+                                radius: 7
+                                color: whSetMa.containsMouse ? shellRoot.accentColor : "#d0101016"
+                                border.width: 1
+                                border.color: whSetMa.containsMouse ? shellRoot.accentColor : "#5a5a62"
+                                z: 5
+                                Text { id: setLabel; anchors.centerIn: parent; text: "󰸉 Set"; color: whSetMa.containsMouse ? "#18181d" : "#e6e6ea"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+                                MouseArea {
+                                    id: whSetMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: shellRoot.downloadWallhaven(modelData, true)
+                                }
                             }
 
                             Rectangle {
@@ -251,10 +292,47 @@ Item {
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 120
+                    radius: 12
+                    color: "#141418"
+                    border.width: 1
+                    border.color: "#2a2a32"
+                    visible: shellRoot.wallpaperDownloadMode && shellRoot.wallhavenResults.length === 0
+                    Layout.preferredHeight: visible ? 120 : 0
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: shellRoot.wallhavenLoading ? "󰉏" : (shellRoot.wallhavenQuery.trim() === "" ? "󰇚" : "󰋩")
+                            color: "#5a5a62"
+                            font.pixelSize: 26
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: shellRoot.wallhavenLoading ? "Searching Wallhaven..." : (shellRoot.wallhavenStatus !== "" ? shellRoot.wallhavenStatus : "Search Wallhaven to browse wallpapers")
+                            color: "#8a8a90"
+                            font.pixelSize: 11
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                        Text {
+                            visible: !shellRoot.wallhavenLoading
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: shellRoot.wallhavenQuery.trim() === "" ? "Type a query above and press Enter" : "Try a broader query"
+                            color: "#5f5f66"
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                }
+
                 GridView {
                     id: wallGrid
                     Layout.fillWidth: true
-                    visible: !shellRoot.wallpaperDownloadMode
+                    visible: !shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length > 0
                     enabled: visible
                     Layout.preferredHeight: visible ? Math.min(contentHeight, 320) : 0
                     implicitHeight: visible ? Math.min(contentHeight, 320) : 0
@@ -284,7 +362,22 @@ Item {
                             border.width: (shellRoot.wallpaperIndex === index) ? 3 : (shellRoot.wallpaperPath === modelData ? 2 : 1)
                             clip: true
 
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                radius: 10
+                                color: "#1c1c22"
+                                visible: wallImg.status !== Image.Ready
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: wallImg.status === Image.Error ? "󰋩" : "󰉏"; color: "#6a6a72"; font.pixelSize: wallImg.status === Image.Error ? 22 : 16; font.family: "JetBrainsMono Nerd Font" }
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; visible: wallImg.status === Image.Error; text: "Broken image"; color: "#6a6a72"; font.pixelSize: 9; font.family: "JetBrainsMono Nerd Font" }
+                                }
+                            }
+
                             Image {
+                                id: wallImg
                                 anchors.fill: parent
                                 anchors.margins: 2
                                 source: "file://" + modelData
@@ -293,12 +386,15 @@ Item {
                                 cache: true
                                 sourceSize.width: 320
                                 sourceSize.height: 180
+                                opacity: status === Image.Ready ? 1 : 0
                             }
 
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 2
-                                color: (shellRoot.wallpaperIndex === index) ? "#22a6e3a1" : "transparent"
+                                radius: 10
+                                color: shellRoot.accentColor
+                                opacity: (shellRoot.wallpaperIndex === index) ? 0.13 : 0
                                 border.width: 0
                             }
 
@@ -341,24 +437,53 @@ Item {
                                 onEntered: shellRoot.wallpaperIndex = index
                                 onClicked: shellRoot.setWallpaper(modelData)
                             }
+
+                            Rectangle {
+                                visible: wallHover.containsMouse || shellRoot.wallpaperIndex === index
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                width: 24
+                                height: 24
+                                radius: 8
+                                color: trashMa.containsMouse ? "#3a1f26" : "#d0101016"
+                                border.width: 1
+                                border.color: trashMa.containsMouse ? "#f38ba8" : "#4a4a52"
+                                z: 5
+                                Text { anchors.centerIn: parent; text: "󰆴"; color: trashMa.containsMouse ? "#f38ba8" : "#c0c0c8"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                MouseArea {
+                                    id: trashMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: pickerRoot.requestDelete(modelData)
+                                }
+                            }
                         }
                     }
                 }
 
-                Text {
-                    visible: shellRoot.wallpaperPickerOpen && !shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length === 0
-                    text: "No wallpapers yet — drop images into ~/Pictures/Wallpapers"
-                    color: "#7a7a82"
-                    font.pixelSize: 12
-                    font.family: "JetBrainsMono Nerd Font"
-                    wrapMode: Text.WordWrap
+                Rectangle {
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
+                    implicitHeight: 130
+                    radius: 12
+                    color: "#141418"
+                    border.width: 1
+                    border.color: "#2a2a32"
+                    visible: !shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length === 0
+                    Layout.preferredHeight: visible ? 130 : 0
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰸉"; color: "#5a5a62"; font.pixelSize: 28; font.family: "JetBrainsMono Nerd Font" }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "No wallpapers yet"; color: "#a0a0a8"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Drop images into ~/Pictures/Wallpapers or grab some from Wallhaven"; color: "#5f5f66"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
+                    }
                 }
 
                 Text {
                     visible: shellRoot.wallpaperPickerOpen
-                    text: shellRoot.wallpaperDownloadMode ? "Enter: Download · Arrows: Select · Ctrl+Enter: Search · Tab: Local" : "Tab: Wallhaven · Ctrl+D: Delete · Esc: Close"
+                    text: shellRoot.wallpaperDownloadMode ? "Enter: Download · Set: Download + Apply · Arrows: Select · Ctrl+Enter: Search · Tab: Local" : "Enter: Set · Trash/Ctrl+D: Delete · Tab: Wallhaven · Esc: Close"
                     color: "#66666e"
                     font.pixelSize: 10
                     font.family: "JetBrainsMono Nerd Font"
