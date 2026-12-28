@@ -1930,52 +1930,46 @@ ShellRoot {
                         Connections { target: root; function onHoverExpandedChanged() { compactMediaRow.updateShown() } function onMediaPlayingChanged() { compactMediaRow.updateShown() } function onPanelOpenChanged() { compactMediaRow.updateShown() } }
                         Timer { id: compactShowTimer; interval: 140; repeat: false; onTriggered: compactMediaRow.shown = true }
 
-                        Rectangle {
-                            width: 18; height: 18; radius: 5
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: root.cAccentSoft
-                            border.width: 1
-                            border.color: root.cAccentLine
-                            clip: true
-                            Image {
-                                anchors.fill: parent
-                                source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                                visible: status === Image.Ready
-                            }
-                            Text {
-                                anchors.centerIn: parent
-                                visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
-                                text: "󰎈"
-                                color: root.cAccent
-                                font.pixelSize: 9
-                                font.family: "JetBrainsMono Nerd Font"
-                            }
-                        }
-
+                        // Compact equalizer — five gradient capsules with desynced wave motion.
                         Item {
-                            width: 18
+                            width: 24
                             height: 18
                             Row {
                                 anchors.centerIn: parent
-                                spacing: 2
-                                height: 14
+                                spacing: 3
+                                height: 16
                                 Repeater {
-                                    model: [0, 1, 2, 3]
-                                    delegate: Rectangle {
+                                    model: [0, 1, 2, 3, 4]
+                                    delegate: Item {
                                         required property int modelData
-                                        width: 3
-                                        radius: 1.5
-                                        color: root.accentColor
-                                        anchors.bottom: parent.bottom
-                                        height: 4
-                                        SequentialAnimation on height {
-                                            loops: Animation.Infinite
-                                            running: root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
-                                            NumberAnimation { to: 14; duration: 260 + modelData * 70; easing.type: Easing.InOutQuad }
-                                            NumberAnimation { to: 4; duration: 220 + modelData * 60; easing.type: Easing.InOutQuad }
+                                        width: 2.5
+                                        height: 16
+                                        Rectangle {
+                                            width: parent.width
+                                            radius: 1.25
+                                            anchors.bottom: parent.bottom
+                                            height: 4 + (modelData % 2)
+                                            opacity: root.mediaPlaying ? 1 : 0.45
+                                            gradient: Gradient {
+                                                GradientStop { position: 0.0; color: root.cAccent }
+                                                GradientStop { position: 1.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.45) }
+                                            }
+                                            SequentialAnimation on height {
+                                                loops: Animation.Infinite
+                                                running: root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
+                                                NumberAnimation {
+                                                    to: 7 + ((modelData * 3 + 1) % 4) * 3
+                                                    duration: 330 + modelData * 65
+                                                    easing.type: Easing.InOutSine
+                                                }
+                                                PauseAnimation { duration: 40 + (modelData % 3) * 55 }
+                                                NumberAnimation {
+                                                    to: 4 + (modelData % 2)
+                                                    duration: 290 + modelData * 50
+                                                    easing.type: Easing.InOutSine
+                                                }
+                                                PauseAnimation { duration: 30 + ((modelData + 1) % 3) * 40 }
+                                            }
                                         }
                                     }
                                 }
@@ -2053,30 +2047,27 @@ ShellRoot {
                     }
                 }
             }
-            // Hairline playback progress along the pill's bottom edge.
+            // Inset playback progress capsule, safely inside the pill's rounded border.
             Item {
                 id: mediaProgressBar
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: 3
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                anchors.bottomMargin: 4
+                height: 2.5
                 visible: root.mediaActive && !root.panelOpen && !root.hoverExpanded
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(1, 1, 1, 0.05)
+                    radius: 1.25
+                    color: Qt.rgba(1, 1, 1, 0.12)
                 }
                 Rectangle {
                     height: parent.height
                     width: parent.width * root.mediaProgress
                     color: root.cAccent
-                    radius: 1.5
-                }
-                Rectangle {
-                    visible: root.hoverExpanded && root.mediaActive && !root.panelOpen
-                    width: 7; height: 7; radius: 3.5
-                    color: root.cAccent
-                    y: (parent.height - height) / 2
-                    x: Math.max(0, Math.min(parent.width - width, parent.width * root.mediaProgress - width / 2))
+                    radius: 1.25
                 }
             }
             MouseArea {
@@ -2084,7 +2075,10 @@ ShellRoot {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: 14
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                anchors.bottomMargin: 2
+                height: 10
                 enabled: !root.hoverExpanded && root.mediaActive && !root.panelOpen && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
                 hoverEnabled: enabled
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
