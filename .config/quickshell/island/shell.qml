@@ -1385,8 +1385,8 @@ ShellRoot {
                         font.pixelSize: 13
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: root.mediaPlaying ? (compactMediaRow.x + compactMediaRow.implicitWidth + 8) : (parent.width - implicitWidth) / 2
+                        y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
                         function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
                         Component.onCompleted: updateShown()
@@ -1400,9 +1400,13 @@ ShellRoot {
                         visible: opacity > 0.01
                         opacity: (shown && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) ? 1 : 0
                         spacing: 6
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: {
+                            if (!root.mediaPlaying) return 12
+                            var extra = (root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0
+                            var total = implicitWidth + 8 + clockLabel.implicitWidth + extra
+                            return (compactLayer.width - total) / 2
+                        }
+                        y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
                         function updateShown() { if (root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) compactShowTimer.restart(); else { shown = false; compactShowTimer.stop() } }
                         Component.onCompleted: updateShown()
@@ -1439,7 +1443,7 @@ ShellRoot {
 
                         Item {
                             id: mediaTitleBox
-                            width: Math.max(24, Math.min(90, clockLabel.x - 44))
+                            width: 90
                             height: mediaTitleText.implicitHeight
                             clip: true
                             property real overflow: Math.max(0, mediaTitleText.implicitWidth - width)
