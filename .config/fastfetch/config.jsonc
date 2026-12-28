@@ -3,6 +3,9 @@
   "logo": {
     "type": "file",
     "source": "~/.config/fastfetch/logo.txt",
+    "color": {
+      "1": "#a6e3a1"
+    },
     "padding": {
       "top": 1,
       "left": 2,
