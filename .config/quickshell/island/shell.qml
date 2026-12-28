@@ -469,7 +469,11 @@ ShellRoot {
             "mkdir -p /home/anatolio/.config/kitty /home/anatolio/.config/quickshell && " +
             "printf '%s' " + shellQuote(conf) + " > /home/anatolio/.config/kitty/accent.conf && " +
             "printf '%s' " + shellQuote(String(accentIndex)) + " > /home/anatolio/.config/quickshell/accent.txt && " +
-            "sed -i -E 's/(\"1\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' /home/anatolio/.config/fastfetch/config.jsonc && " +
+            "sed -i -E " +
+            "-e 's/(\"1\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' " +
+            "-e 's/(\"title\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' " +
+            "-e 's/(\"keys\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' " +
+            "/home/anatolio/.config/fastfetch/config.jsonc && " +
             "pkill -USR1 -x kitty >/dev/null 2>&1 || true"]
         saveAccent.running = true
     }

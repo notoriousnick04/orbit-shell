@@ -13,7 +13,11 @@
     }
   },
   "display": {
-    "separator": "  "
+    "separator": "  ",
+    "color": {
+      "title": "#a6e3a1",
+      "keys": "#a6e3a1"
+    }
   },
   "modules": [
     "title",
