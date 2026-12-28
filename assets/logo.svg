@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <mask id="orbit-gap">
+      <rect width="1024" height="1024" fill="#ffffff"/>
+      <circle cx="512" cy="512" r="210" fill="#000000"/>
+      <circle cx="686.6" cy="276.4" r="128" fill="#000000"/>
+    </mask>
+  </defs>
+  <ellipse cx="512" cy="512" rx="430" ry="160" fill="none" stroke="#ffffff" stroke-width="66" stroke-linecap="round" transform="rotate(-28 512 512)" mask="url(#orbit-gap)"/>
+  <circle cx="512" cy="512" r="150" fill="#ffffff"/>
+  <circle cx="686.6" cy="276.4" r="74" fill="#ffffff"/>
+</svg>

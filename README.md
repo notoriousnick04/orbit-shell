@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-dark.png">
+    <img src="assets/logo.png" alt="orbit-shell logo" width="140">
+  </picture>
+</p>
+
 # orbit-shell
 
 A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-island workflow.
@@ -9,7 +16,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
 - **Quickshell wallpaper layer** (`.config/quickshell/wallpaper/shell.qml`) — wallpaper background fallback/config
 - **Kitty** (`.config/kitty/kitty.conf`) — dark theme + cursor trail
-- **Fastfetch** (`.config/fastfetch/`) — minimal config + custom logo
+- **Fastfetch** (`.config/fastfetch/`) — minimal config + orbit logo (white SVG tinted to the active accent)
 
 ## Features
 
@@ -28,6 +35,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - `quickshell`
 - `kitty`
 - `fastfetch`
+- `librsvg` (`rsvg-convert`, tints the fastfetch logo to the active accent)
 - `pipewire` + `wireplumber` (`wpctl`)
 - `networkmanager` (`nmcli`)
 - `bluez` / `bluez-utils` (`bluetoothctl`)
@@ -99,7 +107,9 @@ The picker reads from this folder.
 - Applying an accent updates:
   - the Quickshell island (`accentColor`)
   - kitty (`~/.config/kitty/accent.conf`: cursor, active border, URL, selection, active tab) and reloads running kitty instances
-  - fastfetch (`~/.config/fastfetch/config.jsonc`: logo, title, module labels, separator dash line)
+  - fastfetch (`~/.config/fastfetch/config.jsonc`: title, module labels, separator dash line)
+  - the fastfetch logo: `.config/fastfetch/logo.svg` is white with an `__ACCENT__` token; `applyAccent()` renders a tinted 512×512 PNG to `~/.cache/orbit-shell/logo.png`, which fastfetch shows via the kitty graphics protocol (`kitty-direct`, no ImageMagick needed)
+  - README/branding assets live in `assets/` (`logo.svg`, white / accent / dark PNGs)
 
 ## Passwordless sudo (Settings → System → Passwordless sudo)
 

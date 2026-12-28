@@ -11,6 +11,7 @@ DEPS=(
   quickshell
   kitty
   fastfetch
+  librsvg
   pipewire
   wireplumber
   networkmanager

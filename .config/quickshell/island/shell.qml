@@ -13,6 +13,7 @@ ShellRoot {
 
     readonly property string homeDir: String(Quickshell.env("HOME") || "")
     readonly property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || (homeDir + "/.config"))
+    readonly property string cacheHome: homeDir + "/.cache"
     readonly property string toggleSudoScript: configHome + "/quickshell/toggle-sudo.sh"
 
     property var notifications: []
@@ -506,11 +507,14 @@ ShellRoot {
             "active_tab_background " + color + "\n" +
             "active_tab_foreground #18181d\n"
         var ff = configHome + "/fastfetch/config.jsonc"
+        var ffLogo = configHome + "/fastfetch/logo.svg"
+        var logoOutDir = cacheHome + "/orbit-shell"
+        var logoOut = logoOutDir + "/logo.png"
         var kittyConf = configHome + "/kitty/accent.conf"
         var accentTxt = configHome + "/quickshell/accent.txt"
         saveAccent.running = false
         saveAccent.command = ["sh", "-c",
-            "mkdir -p " + shellQuote(configHome + "/kitty") + " " + shellQuote(configHome + "/quickshell") + " && " +
+            "mkdir -p " + shellQuote(configHome + "/kitty") + " " + shellQuote(configHome + "/quickshell") + " " + shellQuote(logoOutDir) + " && " +
             "printf '%s' " + shellQuote(conf) + " > " + shellQuote(kittyConf) + " && " +
             "printf '%s' " + shellQuote(saved) + " > " + shellQuote(accentTxt) + " && " +
             "sed -i -E " +
@@ -519,6 +523,10 @@ ShellRoot {
             "-e 's/^([[:space:]]*\"keys\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1" + color + "\\2/' " +
             "-e 's/^([[:space:]]*\"outputColor\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1" + color + "\\2/' " +
             shellQuote(ff) + " && " +
+            "{ [ -f " + shellQuote(ffLogo) + " ] && command -v rsvg-convert >/dev/null 2>&1 && " +
+            "sed " + shellQuote("s/__ACCENT__/" + color + "/g") + " " + shellQuote(ffLogo) + " | " +
+            "rsvg-convert -w 512 -h 512 -o " + shellQuote(logoOut + ".tmp") + " && " +
+            "mv -f " + shellQuote(logoOut + ".tmp") + " " + shellQuote(logoOut) + "; } || true; " +
             "pkill -USR1 -x kitty >/dev/null 2>&1 || true"]
         saveAccent.running = true
     }
