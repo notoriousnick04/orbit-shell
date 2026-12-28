@@ -65,6 +65,7 @@ ShellRoot {
     property bool polkitOpen: false
     property bool keybindsOpen: false
     property bool powerOpen: false
+    property bool islandHidden: false
     property bool panelOpen: launcherOpen || wallpaperPickerOpen || settingsOpen || polkitOpen || keybindsOpen || powerOpen
     property bool panelWindowMode: false
     property bool hoverExpanded: false
@@ -308,6 +309,14 @@ ShellRoot {
     function toggleLauncher() {
         if (launcherOpen) closeLauncher()
         else openLauncher()
+    }
+
+    function toggleIsland() {
+        islandHidden = !islandHidden
+        if (islandHidden) {
+            hoverExpanded = false
+            closePanels()
+        }
     }
 
     function openWallpaperPicker() {
@@ -563,6 +572,7 @@ ShellRoot {
         function togglePowerMenu(): void { root.togglePowerMenu() }
         function openPowerMenu(): void { root.openPowerMenu() }
         function closePowerMenu(): void { root.closePowerMenu() }
+        function toggleIsland(): void { root.toggleIsland() }
         function volumeUp(): void { root.bumpVolume("5%+") }
         function volumeDown(): void { root.bumpVolume("5%-") }
         function volumeMute(): void { root.toggleMute() }
@@ -942,6 +952,7 @@ ShellRoot {
     // Dynamic island
     PanelWindow {
         id: win
+        visible: !root.islandHidden
         anchors { top: true; left: true; right: true }
         margins.top: 8
         exclusiveZone: 0

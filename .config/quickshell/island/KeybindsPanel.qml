@@ -52,6 +52,7 @@ ColumnLayout {
                     { keys: "Super + Shift + S", desc: "Toggle settings" },
                     { keys: "Super + Shift + A", desc: "Open OpenCode" },
                     { keys: "Super + H", desc: "Toggle keybinds" },
+                    { keys: "Super + Space", desc: "Toggle island visibility" },
                     { keys: "Super + W", desc: "Close window" },
                     { keys: "Super + F", desc: "Fullscreen" },
                     { keys: "Super + V", desc: "Toggle floating" },
