@@ -1328,7 +1328,7 @@ ShellRoot {
                 }
             }
 
-            implicitHeight: root.osdMode ? 40 : (root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 409 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 40)))))))
+            implicitHeight: root.osdMode ? 40 : (root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 409 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : (root.mediaPlaying ? 40 : 35))))))))
             implicitWidth: root.osdMode ? 300 : (root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 520 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132)))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -2119,7 +2119,7 @@ ShellRoot {
                 anchors.rightMargin: 16
                 anchors.bottomMargin: 5
                 height: 2.5
-                visible: root.mediaActive && !root.panelOpen && !root.hoverExpanded && !root.osdMode
+                visible: root.mediaPlaying && !root.panelOpen && !root.hoverExpanded && !root.osdMode
                 Rectangle {
                     anchors.fill: parent
                     radius: 1.25
@@ -2141,7 +2141,7 @@ ShellRoot {
                 anchors.rightMargin: 16
                 anchors.bottomMargin: 3
                 height: 10
-                enabled: !root.hoverExpanded && root.mediaActive && !root.panelOpen && !root.osdMode && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
+                enabled: !root.hoverExpanded && root.mediaPlaying && !root.panelOpen && !root.osdMode && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
                 hoverEnabled: enabled
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 acceptedButtons: Qt.LeftButton
