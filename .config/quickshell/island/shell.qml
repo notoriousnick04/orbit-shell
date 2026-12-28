@@ -79,8 +79,14 @@ ShellRoot {
     property bool hoverExpanded: false
     property bool expanded: panelOpen
     onPanelOpenChanged: {
-        if (panelOpen) { panelWindowCloseTimer.stop(); panelWindowMode = true }
-        else panelWindowCloseTimer.restart()
+        if (panelOpen) {
+            panelWindowCloseTimer.stop()
+            panelWindowMode = true
+            osdVisible = false
+            osdHideTimer.stop()
+        } else {
+            panelWindowCloseTimer.restart()
+        }
     }
 
     property string clockText: Qt.formatDateTime(new Date(), "HH:mm")
@@ -200,6 +206,7 @@ ShellRoot {
     property string osdLabel: ""
     property string osdIcon: ""
     property int osdValue: 0
+    readonly property bool osdMode: osdVisible && !panelOpen
     property int lastBrightnessValue: -1
     property int lastVolumePercent: -1
 
@@ -674,8 +681,13 @@ ShellRoot {
     }
     function toggleMute() {
         root.volumeMuted = !root.volumeMuted
-        root.lastVolumePercent = parseInt(root.volumeText) || 0
-        showOsd(root.volumeMuted ? "󰖁" : root.volumeIcon, root.volumeMuted ? "Volume (muted)" : "Volume", parseInt(root.volumeText) || 0)
+        var pct = parseInt(root.volumeText) || 0
+        root.lastVolumePercent = pct
+        if (root.volumeMuted || pct === 0) root.volumeIcon = "󰖁"
+        else if (pct < 35) root.volumeIcon = "󰕿"
+        else if (pct < 70) root.volumeIcon = "󰖀"
+        else root.volumeIcon = "󰕾"
+        showOsd(root.volumeIcon, root.volumeMuted ? "Muted" : "Volume", pct)
         runCmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
     }
     function bumpBrightness(dir) {
@@ -687,6 +699,7 @@ ShellRoot {
     }
 
     function showOsd(icon, label, value) {
+        if (root.panelOpen) return
         osdIcon = icon
         osdLabel = label
         osdValue = Math.max(0, Math.min(150, value))
@@ -1107,7 +1120,7 @@ ShellRoot {
                     else if (pct < 35) root.volumeIcon = "󰕿"
                     else if (pct < 70) root.volumeIcon = "󰖀"
                     else root.volumeIcon = "󰕾"
-                    if (changed) root.showOsd(root.volumeIcon, muted ? "Volume (muted)" : "Volume", pct)
+                    if (changed) root.showOsd(root.volumeIcon, muted ? "Muted" : "Volume", pct)
                     root.lastVolumePercent = pct
                 } else {
                     root.volumeText = "--%"
@@ -1234,8 +1247,8 @@ ShellRoot {
             id: hoverMaskRect
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            width: root.hoverExpanded ? (root.mediaActive ? 600 : 560) : (root.mediaPlaying ? (root.batteryCharging ? 270 : 256) : (root.batteryCharging ? 176 : 150))
-            height: root.hoverExpanded ? (root.mediaActive ? 280 : 180) : 48
+            width: root.osdMode ? 300 : (root.hoverExpanded ? (root.mediaActive ? 600 : 560) : (root.mediaPlaying ? (root.batteryCharging ? 270 : 256) : (root.batteryCharging ? 176 : 150)))
+            height: root.osdMode ? 48 : (root.hoverExpanded ? (root.mediaActive ? 280 : 180) : 48)
             visible: false
         }
 
@@ -1251,7 +1264,7 @@ ShellRoot {
             anchors.centerIn: pill
             width: pill.width
             height: pill.height
-            opacity: root.mediaPlaying ? 1 : 0
+            opacity: (root.mediaPlaying || root.osdMode) ? 1 : 0
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
@@ -1282,10 +1295,10 @@ ShellRoot {
             id: pill
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            radius: (root.panelOpen || root.hoverExpanded) ? 24 : height / 2
+            radius: ((root.panelOpen || root.hoverExpanded) && !root.osdMode) ? 24 : height / 2
             color: root.cSurface
-            border.color: root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong)
-            border.width: root.mediaPlaying ? 2 : 1
+            border.color: root.osdMode ? root.cAccent : (root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong))
+            border.width: root.osdMode ? 1 : (root.mediaPlaying ? 2 : 1)
             clip: true
 
             // Media backdrop: accent wash only; the artwork stays on the fixed vinyl disc.
@@ -1294,7 +1307,7 @@ ShellRoot {
                 anchors.fill: parent
                 radius: pill.radius
                 visible: opacity > 0.01
-                opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen) ? 1 : 0
+                opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen && !root.osdMode) ? 1 : 0
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.22) }
                     GradientStop { position: 0.42; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.04) }
@@ -1315,8 +1328,8 @@ ShellRoot {
                 }
             }
 
-            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 409 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 40))))))
-            implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 520 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
+            implicitHeight: root.osdMode ? 40 : (root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 409 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 40)))))))
+            implicitWidth: root.osdMode ? 300 : (root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 520 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132)))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
             Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1324,7 +1337,7 @@ ShellRoot {
 
             HoverHandler {
                 id: hoverHandler
-                enabled: !root.panelOpen
+                enabled: !root.panelOpen && !root.osdMode
                 onHoveredChanged: {
                     if (hovered) hoverDelay.restart()
                     else { hoverDelay.stop(); root.hoverExpanded = false }
@@ -1334,7 +1347,7 @@ ShellRoot {
                 id: hoverDelay
                 interval: 220
                 repeat: false
-                onTriggered: if (hoverHandler.hovered && !root.panelOpen) { root.hoverExpanded = true; root.refreshWifi() }
+                onTriggered: if (hoverHandler.hovered && !root.panelOpen && !root.osdMode) { root.hoverExpanded = true; root.refreshWifi() }
             }
 
             // Status row + workspace glyph stack
@@ -1347,9 +1360,9 @@ ShellRoot {
                 y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 - 5 : 5
                 width: root.hoverExpanded ? statusLayout.implicitWidth : pill.width
                 height: root.hoverExpanded ? statusLayout.implicitHeight : 18
-                visible: !root.panelOpen
+                visible: !root.panelOpen && !root.osdMode
                 opacity: statusShown ? 1 : 0
-                property bool statusShown: !root.panelOpen
+                property bool statusShown: !root.panelOpen && !root.osdMode
                 Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 onVisibleChanged: {
                     if (visible) statusShowTimer.restart()
@@ -2081,7 +2094,7 @@ ShellRoot {
                 y: statusRow.y + statusRow.height + (root.hoverExpanded ? 3 : 2)
                 height: 5
                 spacing: 4
-                visible: !root.panelOpen && Hyprland.workspaces.values.length > 0
+                visible: !root.panelOpen && !root.osdMode && Hyprland.workspaces.values.length > 0
                 Repeater {
                     model: Hyprland.workspaces
                     delegate: Rectangle {
@@ -2106,7 +2119,7 @@ ShellRoot {
                 anchors.rightMargin: 16
                 anchors.bottomMargin: 5
                 height: 2.5
-                visible: root.mediaActive && !root.panelOpen && !root.hoverExpanded
+                visible: root.mediaActive && !root.panelOpen && !root.hoverExpanded && !root.osdMode
                 Rectangle {
                     anchors.fill: parent
                     radius: 1.25
@@ -2128,11 +2141,74 @@ ShellRoot {
                 anchors.rightMargin: 16
                 anchors.bottomMargin: 3
                 height: 10
-                enabled: !root.hoverExpanded && root.mediaActive && !root.panelOpen && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
+                enabled: !root.hoverExpanded && root.mediaActive && !root.panelOpen && !root.osdMode && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
                 hoverEnabled: enabled
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 acceptedButtons: Qt.LeftButton
                 onClicked: (mouse) => root.seekMediaTo(mouse.x / width)
+            }
+
+            // Integrated OSD: volume/brightness takes over the pill briefly.
+            Item {
+                id: islandOsd
+                anchors.fill: parent
+                visible: root.osdVisible
+                opacity: root.osdMode ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 10
+
+                    Text {
+                        text: root.osdIcon
+                        color: root.cAccent
+                        font.pixelSize: 17
+                        font.family: "JetBrainsMono Nerd Font"
+                    }
+                    Text {
+                        text: root.osdLabel
+                        color: root.cTextDim
+                        font.pixelSize: 12
+                        font.family: "JetBrainsMono Nerd Font"
+                        Layout.preferredWidth: 78
+                        elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 6
+                        radius: 3
+                        color: root.cSurfaceInset
+                        border.width: 1
+                        border.color: root.cBorder
+
+                        Rectangle {
+                            width: Math.max(0, (parent.width - 2) * Math.max(0, Math.min(1, root.osdValue / ((root.osdLabel.indexOf("Volume") !== -1 || root.osdLabel === "Muted") ? 150 : 100))))
+                            height: parent.height - 2
+                            anchors.left: parent.left
+                            anchors.leftMargin: 1
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: 3
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: Qt.darker(root.cAccent, 1.12) }
+                                GradientStop { position: 1.0; color: root.cAccent }
+                            }
+                            Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                    Text {
+                        text: root.osdValue + "%"
+                        color: root.cText
+                        font.pixelSize: 11
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.weight: Font.DemiBold
+                        Layout.preferredWidth: 34
+                        horizontalAlignment: Text.AlignRight
+                    }
+                }
             }
 
             Launcher {
@@ -2164,10 +2240,6 @@ ShellRoot {
     }
 
 
-
-    Osd {
-        shellRoot: root
-    }
 
 
     Wallpaper {
