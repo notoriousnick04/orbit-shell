@@ -1019,15 +1019,19 @@ ShellRoot {
                 onTriggered: if (hoverHandler.hovered && !root.panelOpen) { root.hoverExpanded = true; root.refreshWifi() }
             }
 
-            // Status row
+            // Status row + workspace glyph stack
+            // Compact: fixed 18px status row + 2px gap + 6px glyphs = 26px,
+            // centered in the 36px pill => 5px padding top and bottom.
+            // Expanded: keeps the original centered status row with implicit sizing.
             Item {
                 id: statusRow
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 : 5
+                width: statusLayout.implicitWidth
+                height: root.hoverExpanded ? statusLayout.implicitHeight : 18
                 visible: !root.panelOpen
                 opacity: statusShown ? 1 : 0
                 property bool statusShown: !root.panelOpen
-                implicitWidth: statusLayout.implicitWidth
-                implicitHeight: statusLayout.implicitHeight
                 Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 onVisibleChanged: {
                     if (visible) statusShowTimer.restart()
@@ -1402,7 +1406,8 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height - (root.hoverExpanded ? 0 : 1)
+                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 0 : 2)
+                height: 6
                 spacing: 4
                 visible: !root.panelOpen && Hyprland.workspaces.values.length > 0
                 Repeater {
