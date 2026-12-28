@@ -14,7 +14,6 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - **Hyprland** (`.config/hypr/hyprland.lua`) — keybinds, layout, animations, autostart
 - **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications popup, OSD, polkit prompt)
 - **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
-- **Quickshell wallpaper layer** (`.config/quickshell/wallpaper/shell.qml`) — wallpaper background fallback/config
 - **Kitty** (`.config/kitty/kitty.conf`) — glass-dark theme matching the island: translucent blurred background, slanted accent tabs, cursor trail, Catppuccin ANSI palette
 - **Fastfetch** (`.config/fastfetch/`) — minimal config + orbit logo (white SVG tinted to the active accent)
 - **SDDM login theme** (`sddm/themes/orbit/`) — Orbit 2.0 Qt 6 greeter: live blurred wallpaper, accent-tinted orbit mark and halo, glass sign-in card, session picker, power actions
@@ -114,7 +113,7 @@ The picker reads from this folder.
 - Keyboard: ←/→ move the selection, Enter/Space re-applies it
 - The choice is persisted in `~/.config/quickshell/accent.txt` (preset index or `#rrggbb` for custom)
 - Applying an accent updates:
-  - the Quickshell island (`accentColor`) and the desktop clock / wallpaper layer (reads `~/.cache/orbit-shell/accent.txt` via a file watcher)
+  - the Quickshell island (`accentColor`)
   - kitty (`~/.config/kitty/accent.conf`: cursor, active border, URL, selection, active tab) and reloads running kitty instances
   - Hyprland's active window border gradient (`~/.config/hypr/hyprland.lua`, applied live via `hyprctl eval`)
   - fastfetch (`~/.config/fastfetch/config.jsonc`: title, module labels, separator dash line)

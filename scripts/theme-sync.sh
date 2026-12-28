@@ -46,9 +46,6 @@ if [[ -n "$saved" ]]; then
   fi
 fi
 
-# Resolved accent for consumers that do not parse the preset table.
-printf '%s\n' "$color" > "$cache_dir/accent.txt"
-
 if [[ -f "$ff_file" ]]; then
   sed -i -E \
     -e "s/^([[:space:]]*\"1\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1${color}\\2/" \

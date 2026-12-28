@@ -30,7 +30,6 @@ LINKS=(
   "$REPO_DIR/.config/kitty:$CONFIG_DIR/kitty"
   "$REPO_DIR/.config/fastfetch:$CONFIG_DIR/fastfetch"
   "$REPO_DIR/.config/quickshell/island:$CONFIG_DIR/quickshell/island"
-  "$REPO_DIR/.config/quickshell/wallpaper:$CONFIG_DIR/quickshell/wallpaper"
 )
 
 info() { printf '\033[1;34m[info]\033[0m %s\n' "$*"; }
