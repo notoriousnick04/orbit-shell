@@ -24,7 +24,7 @@ RowLayout {
                 Keys.onRightPressed: {
                     if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
                     if (shellRoot.settingsSection === "defaults") { shellRoot.cycleDefault(1); return }
-                    if (shellRoot.settingsSection === "appearance") { shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length - 1, shellRoot.accentIndex + 1); return }
+                    if (shellRoot.settingsSection === "appearance") { shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length, shellRoot.accentIndex + 1); return }
                 }
                 Keys.onTabPressed: {
                     if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content" }
@@ -52,7 +52,7 @@ RowLayout {
                     if (shellRoot.settingsSection === "network") shellRoot.settingsNetIndex = Math.min(Math.max(0, shellRoot.wifiNetworks.length - 1), shellRoot.settingsNetIndex + 1)
                     else if (shellRoot.settingsSection === "bluetooth") shellRoot.settingsBtIndex = Math.min(Math.max(0, shellRoot.btDevices.length - 1), shellRoot.settingsBtIndex + 1)
                     else if (shellRoot.settingsSection === "defaults") shellRoot.defaultsIndex = Math.min(1, shellRoot.defaultsIndex + 1)
-                    else if (shellRoot.settingsSection === "appearance") shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length - 1, shellRoot.accentIndex + 1)
+                    else if (shellRoot.settingsSection === "appearance") shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length, shellRoot.accentIndex + 1)
                 }
                 Keys.onReturnPressed: {
                     if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
@@ -379,7 +379,7 @@ RowLayout {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 onClicked: (mouse) => {
-                                    var n = shellRoot.accentOptions.length
+                                    var n = shellRoot.accentOptions.length + 1
                                     if (n <= 0) return
                                     if (mouse.button === Qt.RightButton) shellRoot.accentIndex = (shellRoot.accentIndex + n - 1) % n
                                     else shellRoot.accentIndex = (shellRoot.accentIndex + 1) % n
@@ -402,6 +402,57 @@ RowLayout {
                                         hoverEnabled: true
                                         onClicked: shellRoot.accentIndex = index
                                     }
+                                }
+                            }
+                            Rectangle {
+                                width: 20; height: 20; radius: 10
+                                color: shellRoot.customAccent
+                                border.width: shellRoot.customAccentActive ? 2 : 1
+                                border.color: shellRoot.customAccentActive ? "#ffffff" : "#33333a"
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: shellRoot.accentIndex = shellRoot.accentOptions.length
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: 38; radius: 10
+                            color: "#1a1a1f"
+                            border.width: 1
+                            border.color: customHexInput.activeFocus ? shellRoot.accentColor : "#2f2f36"
+                            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
+                                Text { Layout.fillWidth: true; text: "Custom hex"; color: "#d6d6db"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                                Rectangle { width: 22; height: 22; radius: 11; color: shellRoot.customAccent; border.width: 1; border.color: "#33333a" }
+                                TextInput {
+                                    id: customHexInput
+                                    Layout.preferredWidth: 84
+                                    text: shellRoot.customAccent
+                                    color: "#f5f5f7"
+                                    font.pixelSize: 12
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    selectByMouse: true
+                                    selectionColor: shellRoot.accentColor
+                                    selectedTextColor: "#18181d"
+                                    onTextChanged: {
+                                        var v = text.trim()
+                                        if (!/^#?[0-9a-fA-F]{6}$/.test(v)) return
+                                        if (v.charAt(0) !== "#") v = "#" + v
+                                        v = v.toLowerCase()
+                                        if (shellRoot.customAccent !== v) shellRoot.customAccent = v
+                                        if (shellRoot.accentIndex !== shellRoot.accentOptions.length) shellRoot.accentIndex = shellRoot.accentOptions.length
+                                    }
+                                    Keys.onReturnPressed: {
+                                        if (!/^#?[0-9a-fA-F]{6}$/.test(text.trim())) text = shellRoot.customAccent
+                                        settingsCol.forceActiveFocus()
+                                    }
+                                    Keys.onEscapePressed: { text = shellRoot.customAccent; settingsCol.forceActiveFocus() }
+                                }
+                            }
+                            Connections {
+                                target: shellRoot
+                                function onCustomAccentChanged() {
+                                    if (!customHexInput.activeFocus && customHexInput.text !== shellRoot.customAccent) customHexInput.text = shellRoot.customAccent
                                 }
                             }
                         }

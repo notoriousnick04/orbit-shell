@@ -16,7 +16,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
-- Settings panel (Wi‑Fi, Bluetooth, Sound, Display, Appearance — Appearance has an accent color selector with 9 presets, cycle with ←/→ and apply with Enter/Space)
+- Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets plus a custom hex field
 - Notification popups (top-right; pruned after ~5 s)
 - Media controls (MPRIS)
 - Volume/brightness OSD
@@ -47,9 +47,9 @@ cd ~/orbit-shell
 ```
 
 The setup script provides 3 options:
-- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, and symlink configs into `~/.config/`
+- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, and link the sudo toggle helper to `~/.config/quickshell/toggle-sudo.sh`
 - **Update** — pull latest changes and re-apply symlinks
-- **Uninstall** — remove Halo Shell symlinks (restores backups when found)
+- **Uninstall** — remove orbit-shell symlinks (restores backups when found)
 
 You can also run commands directly:
 
@@ -66,6 +66,8 @@ You can also run commands directly:
 - `Super + Super_L` (double-tap Super) — toggle launcher
 - `Super + Shift + W` — toggle wallpaper picker
 - `Super + Shift + S` — toggle settings
+- `Super + Space` — hide/show the island
+- `Super + H` — toggle keybinds panel
 - `Super + W` — close window
 - `Super + F` — fullscreen
 - `Super + M` — exit/shutdown menu command
@@ -89,12 +91,18 @@ The picker reads from this folder.
 
 ## Accent color (Settings → Appearance)
 
-- Left/Right cycle the accent selection (Green, Mauve, Pink, Blue, Red, Yellow, Orange, Teal, Lavender)
-- Enter/Space applies the selected color to `shellRoot.accentColor`
-- The "Accent color" row shows the current selection as a swatch + hex
+- Presets: Green, Mauve, Pink, Blue, Red, Yellow, Orange, Teal, Lavender
+- Click the accent row or a swatch to pick a preset; right-click the row cycles backwards
+- Custom hex: type any `#rrggbb` (with or without `#`) into the "Custom hex" field; it applies as soon as the value is a full 6-digit hex
+- Keyboard: ←/→ move the selection, Enter/Space re-applies it
+- The choice is persisted in `~/.config/quickshell/accent.txt` (preset index or `#rrggbb` for custom)
+- Applying an accent updates:
+  - the Quickshell island (`accentColor`)
+  - kitty (`~/.config/kitty/accent.conf`: cursor, active border, URL, selection, active tab) and reloads running kitty instances
+  - fastfetch (`~/.config/fastfetch/config.jsonc`: logo, title, module labels, separator dash line)
 
 ## Passwordless sudo (Settings → System → Passwordless sudo)
 
-- Toggling runs `scripts/toggle-sudo.sh`
+- Toggling runs `~/.config/quickshell/toggle-sudo.sh` (symlinked to `scripts/toggle-sudo.sh` by `setup.sh`)
 - Enabling uses `pkexec`, so the in-shell PolkitPrompt asks for your password
 - Disabling removes `/etc/sudoers.d/99-nopasswd-<user>`

@@ -35,6 +35,26 @@ warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[ok]\033[0m %s\n' "$*"; }
 err()  { printf '\033[1;31m[err]\033[0m %s\n' "$*"; }
 
+install_toggle_sudo() {
+  local script="$REPO_DIR/scripts/toggle-sudo.sh"
+  local link="$CONFIG_DIR/quickshell/toggle-sudo.sh"
+
+  if [ ! -f "$script" ]; then
+    warn "Missing helper script: $script"
+    return
+  fi
+
+  mkdir -p "$(dirname "$link")"
+  if [ -e "$link" ] && [ ! -L "$link" ]; then
+    warn "Skipping $link (a real file already exists there)"
+    return
+  fi
+
+  ln -sfn "$script" "$link"
+  chmod +x "$script"
+  ok "Linked $link -> $script"
+}
+
 backup_and_link() {
   local src="$1"
   local dst="$2"
@@ -79,7 +99,7 @@ install_deps() {
 }
 
 do_install() {
-  info "Halo Shell install"
+  info "orbit-shell install"
   info "Repo: $REPO_DIR"
   install_deps
   mkdir -p "$CONFIG_DIR/quickshell" "$HOME/Pictures/Wallpapers"
@@ -89,6 +109,7 @@ do_install() {
     local dst="${pair##*:}"
     backup_and_link "$src" "$dst"
   done
+  install_toggle_sudo
 
   ok "Install complete."
   echo
@@ -99,7 +120,7 @@ do_install() {
 }
 
 do_update() {
-  info "Halo Shell update"
+  info "orbit-shell update"
   info "Repo: $REPO_DIR"
 
   if command -v git >/dev/null 2>&1 && [ -d "$REPO_DIR/.git" ]; then
@@ -115,6 +136,7 @@ do_update() {
     local dst="${pair##*:}"
     backup_and_link "$src" "$dst"
   done
+  install_toggle_sudo
 
   ok "Update complete."
   info "Reload Hyprland and restart Quickshell if needed:"
@@ -142,9 +164,9 @@ restore_backup_if_available() {
 }
 
 do_uninstall() {
-  info "Halo Shell uninstall"
+  info "orbit-shell uninstall"
   info "Repo: $REPO_DIR"
-  printf "This will remove Halo Shell symlinks from ~/.config. Continue? [y/N] "
+  printf "This will remove orbit-shell symlinks from ~/.config. Continue? [y/N] "
   read -r ans
   if [[ ! "$ans" =~ ^[Yy]$ ]]; then
     warn "Uninstall cancelled."
@@ -176,12 +198,18 @@ do_uninstall() {
     fi
   done
 
+  local sudo_link="$CONFIG_DIR/quickshell/toggle-sudo.sh"
+  if [ -L "$sudo_link" ] && [ "$(readlink -f "$sudo_link")" = "$(readlink -f "$REPO_DIR/scripts/toggle-sudo.sh")" ]; then
+    rm "$sudo_link"
+    ok "Removed symlink: $sudo_link"
+  fi
+
   ok "Uninstall complete."
-  warn "If Halo Shell is running, restart/reload Hyprland or stop Quickshell manually."
+  warn "If orbit-shell is running, restart/reload Hyprland or stop Quickshell manually."
 }
 
 show_menu() {
-  echo "Halo Shell setup"
+  echo "orbit-shell setup"
   echo "1) Install"
   echo "2) Update"
   echo "3) Uninstall"
@@ -204,7 +232,7 @@ Usage: ./setup.sh [install|update|uninstall]
 Options:
   install     Install dependencies (optional) and symlink configs
   update      Pull latest changes and re-apply symlinks
-  uninstall   Remove Halo Shell symlinks (restores backups when found)
+  uninstall   Remove orbit-shell symlinks (restores backups when found)
 EOF
 }
 

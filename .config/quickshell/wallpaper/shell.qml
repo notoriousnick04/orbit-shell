@@ -6,13 +6,18 @@ import QtQuick
 ShellRoot {
     id: root
 
+    readonly property string homeDir: String(Quickshell.env("HOME") || "")
+    readonly property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || (homeDir + "/.config"))
+
+    function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+
     property string wallpaperPath: ""
     property string clockTime: Qt.formatDateTime(new Date(), "HH:mm")
     property string clockDate: Qt.formatDateTime(new Date(), "dddd, MMM d")
 
     Process {
         id: loadSavedWallpaper
-        command: ["sh", "-c", "cat /home/anatolio/.config/quickshell/wallpaper.txt 2>/dev/null"]
+        command: ["sh", "-c", "cat " + shellQuote(configHome + "/quickshell/wallpaper.txt") + " 2>/dev/null"]
         stdout: SplitParser {
             onRead: function(line) {
                 var p = line.trim()
