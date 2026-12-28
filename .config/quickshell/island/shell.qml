@@ -530,7 +530,7 @@ ShellRoot {
             "url_color " + color + "\n" +
             "selection_background " + color + "\n" +
             "active_tab_background " + color + "\n" +
-            "active_tab_foreground #18181d\n"
+            "active_tab_foreground #14141a\n"
         var ff = configHome + "/fastfetch/config.jsonc"
         var ffLogo = configHome + "/fastfetch/logo.svg"
         var logoOutDir = cacheHome + "/orbit-shell"
