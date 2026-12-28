@@ -56,6 +56,7 @@ ColumnLayout {
 
                     Text { text: shellRoot.clockText; color: "#8a8a90"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                 }
+                Text { text: "WS: " + (shellRoot.workspaces.length > 0 ? shellRoot.workspaces.join(" ") : ""); color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: "#33333a" }
 

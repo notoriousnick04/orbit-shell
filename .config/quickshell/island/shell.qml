@@ -139,6 +139,7 @@ ShellRoot {
     property bool wifiEnabled: false
     property string wifiSsid: "Not connected"
     property var wifiNetworks: []
+    property var workspaces: []
     property string wifiPasswordSsid: ""
     property string wifiPassword: ""
 
@@ -725,6 +726,22 @@ ShellRoot {
         onRunningChanged: {
             if (running) devs = []
             else root.btDevices = devs.slice()
+        }
+    }
+
+    Process {
+        id: workspaceListProc
+        command: ["sh", "-c", "hyprctl workspaces 2>/dev/null | awk '/^workspace/{print $2}'"]
+        property var nums: []
+        stdout: SplitParser {
+            onRead: function(line) {
+                var v = (line || "").trim()
+                if (v !== "") workspaceListProc.nums.push(v)
+            }
+        }
+        onRunningChanged: {
+            if (running) nums = []
+            else root.workspaces = nums.slice()
         }
     }
 
