@@ -1404,7 +1404,7 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: statusRow.y + statusRow.height
                 spacing: 4
-                visible: Hyprland.workspaces.values.length > 0
+                visible: !root.panelOpen && Hyprland.workspaces.values.length > 0
                 Repeater {
                     model: Hyprland.workspaces
                     delegate: Rectangle {
