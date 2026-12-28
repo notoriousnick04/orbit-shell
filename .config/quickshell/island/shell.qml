@@ -140,6 +140,7 @@ ShellRoot {
     property string wifiSsid: "Not connected"
     property var wifiNetworks: []
     property var workspaces: []
+    property string currentWorkspace: ""
     property string wifiPasswordSsid: ""
     property string wifiPassword: ""
 
@@ -746,6 +747,18 @@ ShellRoot {
         }
     }
 
+    Process {
+        id: currentWorkspaceProc
+        command: ["sh", "-c", "hyprctl activeworkspace 2>/dev/null | awk '/^workspace/{print $2}'"]
+        Component.onCompleted: running = true
+        stdout: SplitParser {
+            onRead: function(line) {
+                var v = (line || "").trim()
+                if (v !== "") root.currentWorkspace = v
+            }
+        }
+    }
+
     Timer {
         interval: 2000
         running: true
@@ -1045,13 +1058,14 @@ ShellRoot {
             }
 
             // Status row
-            Column {
+            Item {
                 id: statusRow
                 anchors.centerIn: parent
                 visible: !root.panelOpen
                 opacity: statusShown ? 1 : 0
                 property bool statusShown: !root.panelOpen
-                spacing: 4
+                implicitWidth: statusLayout.implicitWidth
+                implicitHeight: statusLayout.implicitHeight
                 Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 onVisibleChanged: {
                     if (visible) statusShowTimer.restart()
@@ -1422,19 +1436,20 @@ ShellRoot {
                         Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
                     }
                 }
-                Row {
-                    id: workspaceGlyphRow
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 4
-                    visible: root.workspaces.length > 0
-                    Repeater {
-                        model: root.workspaces
-                        delegate: Rectangle {
-                            width: 6
-                            height: 6
-                            radius: 1.5
-                            color: "#66666e"
-                        }
+            }
+            Row {
+                id: workspaceGlyphRow
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: statusRow.y + statusRow.height + 4
+                spacing: 4
+                visible: root.workspaces.length > 0
+                Repeater {
+                    model: root.workspaces
+                    delegate: Rectangle {
+                        width: 6
+                        height: 6
+                        radius: 1.5
+                        color: (modelData === root.currentWorkspace) ? root.accentColor : "#66666e"
                     }
                 }
             }
