@@ -1026,7 +1026,7 @@ ShellRoot {
             Item {
                 id: statusRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 : 5
+                y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 - 5 : 3.5
                 width: statusLayout.implicitWidth
                 height: root.hoverExpanded ? statusLayout.implicitHeight : 18
                 visible: !root.panelOpen
