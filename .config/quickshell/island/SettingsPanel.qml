@@ -71,9 +71,7 @@ RowLayout {
                             if (d) shellRoot.runCmd("bluetoothctl connect " + d.mac)
                         }
                     } else if (shellRoot.settingsSection === "appearance") {
-                        var accentOpts = [ { label: "Green", value: "#a6e3a1" }, { label: "Mauve", value: "#cba6f7" }, { label: "Pink", value: "#f5c2e7" }, { label: "Blue", value: "#89b4fa" }, { label: "Red", value: "#f38ba8" } ]
-                        var accentSel = accentOpts[shellRoot.accentIndex]
-                        if (accentSel) shellRoot.accentColor = accentSel.value
+                        shellRoot.applyAccent()
                     } else if (shellRoot.settingsSection === "defaults") {
                         shellRoot.applyDefault()
                     } else if (shellRoot.settingsSection === "system") {
@@ -85,7 +83,7 @@ RowLayout {
                     if (shellRoot.settingsSection === "network") { shellRoot.wifiEnabled = !shellRoot.wifiEnabled; shellRoot.runCmd("nmcli radio wifi " + (shellRoot.wifiEnabled ? "on" : "off")); wifiRefreshTimer.restart() }
                     else if (shellRoot.settingsSection === "bluetooth") { shellRoot.btEnabled = !shellRoot.btEnabled; shellRoot.runCmd("bluetoothctl power " + (shellRoot.btEnabled ? "on" : "off")); btRefreshTimer.restart() }
                     else if (shellRoot.settingsSection === "defaults") { shellRoot.applyDefault() }
-                    else if (shellRoot.settingsSection === "appearance") { var accentSel2 = [ { label: "Green", value: "#a6e3a1" }, { label: "Mauve", value: "#cba6f7" }, { label: "Pink", value: "#f5c2e7" }, { label: "Blue", value: "#89b4fa" }, { label: "Red", value: "#f38ba8" } ][shellRoot.accentIndex]; if (accentSel2) shellRoot.accentColor = accentSel2.value }
+                    else if (shellRoot.settingsSection === "appearance") { shellRoot.applyAccent() }
                     else if (shellRoot.settingsSection === "system") { shellRoot.togglePasswordlessSudo() }
                 }
                 onVisibleChanged: {
