@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
 import Quickshell.Services.Mpris
@@ -139,8 +140,6 @@ ShellRoot {
     property bool wifiEnabled: false
     property string wifiSsid: "Not connected"
     property var wifiNetworks: []
-    property var workspaces: []
-    property string currentWorkspace: ""
     property string wifiPasswordSsid: ""
     property string wifiPassword: ""
 
@@ -727,46 +726,6 @@ ShellRoot {
         onRunningChanged: {
             if (running) devs = []
             else root.btDevices = devs.slice()
-        }
-    }
-
-    Process {
-        id: workspaceListProc
-        command: ["sh", "-c", "hyprctl workspaces 2>/dev/null | awk '/^workspace/{print $2}'"]
-        property var nums: []
-        Component.onCompleted: running = true
-        stdout: SplitParser {
-            onRead: function(line) {
-                var v = (line || "").trim()
-                if (v !== "") workspaceListProc.nums.push(v)
-            }
-        }
-        onRunningChanged: {
-            if (running) nums = []
-            else root.workspaces = nums.slice()
-        }
-    }
-
-    Process {
-        id: currentWorkspaceProc
-        command: ["sh", "-c", "hyprctl activeworkspace 2>/dev/null | awk '/^workspace/{print $2}'"]
-        Component.onCompleted: running = true
-        stdout: SplitParser {
-            onRead: function(line) {
-                var v = (line || "").trim()
-                if (v !== "") root.currentWorkspace = v
-            }
-        }
-    }
-
-    Timer {
-        interval: 500
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!workspaceListProc.running) workspaceListProc.running = true
-            if (!currentWorkspaceProc.running) currentWorkspaceProc.running = true
         }
     }
 
@@ -1445,14 +1404,15 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: statusRow.y + statusRow.height
                 spacing: 4
-                visible: root.workspaces.length > 0
+                visible: Hyprland.workspaces.values.length > 0
                 Repeater {
-                    model: root.workspaces
+                    model: Hyprland.workspaces
                     delegate: Rectangle {
+                        required property var modelData
                         width: 6
                         height: 6
                         radius: 1.5
-                        color: (modelData === root.currentWorkspace) ? root.accentColor : "#66666e"
+                        color: modelData.focused ? root.accentColor : "#66666e"
                     }
                 }
             }
