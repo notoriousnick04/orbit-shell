@@ -1267,57 +1267,17 @@ ShellRoot {
             border.width: root.mediaPlaying ? 2 : 1
             clip: true
 
-            // Ambient album-art backdrop behind the expanded media controls.
-            Item {
-                id: ambientContent
-                anchors.fill: parent
-                visible: false
-                Image {
-                    id: ambientArt
-                    anchors.fill: parent
-                    source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    smooth: true
-                    sourceSize.width: 40
-                    sourceSize.height: 40
-                    opacity: 0.75
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.62) }
-                        GradientStop { position: 0.55; color: Qt.rgba(0.08, 0.08, 0.10, 0.38) }
-                        GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.72) }
-                    }
-                }
-            }
+            // Media backdrop: accent wash only; the artwork stays on the fixed vinyl disc.
             Rectangle {
-                id: ambientMask
+                id: mediaBackdrop
                 anchors.fill: parent
                 radius: pill.radius
-                color: "black"
-                visible: false
-            }
-            MultiEffect {
-                source: ambientContent
-                anchors.fill: ambientContent
-                maskEnabled: true
-                maskSource: ambientMask
-                opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen) ? 1 : 0
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-            }
-            // Accent wash fallback/tint over the ambient layer.
-            Rectangle {
-                anchors.fill: parent
-                radius: pill.radius
                 opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen) ? 1 : 0
-                visible: opacity > 0.01
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.20) }
-                    GradientStop { position: 0.45; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.02) }
-                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.16) }
+                    GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.22) }
+                    GradientStop { position: 0.42; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.04) }
+                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.20) }
                 }
                 Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
             }
