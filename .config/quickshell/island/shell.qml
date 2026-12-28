@@ -1560,85 +1560,125 @@ ShellRoot {
                                 anchors.fill: parent
                                 spacing: 18
 
-                                // Artwork stage with slow orbit ring
+                                // Vinyl stage — circular cover art spinning like a record
                                 Item {
                                     id: artStage
                                     width: 144; height: 144
                                     anchors.verticalCenter: parent.verticalCenter
 
-                                    Item {
+                                    // Static outer accent ring.
+                                    Rectangle {
                                         anchors.centerIn: parent
-                                        width: 144; height: 144
-                                        opacity: 0.85
-                                        Canvas {
-                                            id: artRing
-                                            anchors.fill: parent
-                                            antialiasing: true
-                                            onPaint: {
-                                                var ctx = getContext("2d")
-                                                ctx.reset()
-                                                var cx = width / 2, cy = height / 2, r = width / 2 - 2
-                                                ctx.lineWidth = 1.5
-                                                ctx.strokeStyle = "#33ffffff"
-                                                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke()
-                                                ctx.strokeStyle = root.cAccent
-                                                ctx.lineWidth = 2
-                                                ctx.lineCap = "round"
-                                                ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 0.42); ctx.stroke()
-                                            }
-                                            Connections { target: root; function onAccentColorChanged() { artRing.requestPaint() } }
-                                            Component.onCompleted: requestPaint()
-                                        }
-                                        RotationAnimator on rotation {
-                                            from: 0; to: 360; duration: 16000
-                                            loops: Animation.Infinite
-                                            running: root.mediaPlaying
-                                            direction: RotationAnimator.Clockwise
-                                        }
+                                        width: 136; height: 136; radius: 68
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: root.cAccentLine
+                                        opacity: 0.9
                                     }
 
                                     Rectangle {
                                         id: hoverArtFrame
                                         anchors.centerIn: parent
-                                        width: 124; height: 124; radius: 26
+                                        width: 124; height: 124; radius: 62
                                         color: root.cSurfaceInset
-                                        border.width: 1
+                                        border.width: 2
                                         border.color: root.cAccentLine
                                         clip: true
 
+                                        Item {
+                                            id: vinylDisc
+                                            anchors.fill: parent
+
+                                            RotationAnimator on rotation {
+                                                from: 0; to: 360
+                                                duration: 20000
+                                                loops: Animation.Infinite
+                                                running: root.mediaPlaying && root.hoverExpanded && !root.panelOpen
+                                                direction: RotationAnimator.Clockwise
+                                            }
+
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
+                                                gradient: Gradient {
+                                                    GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42) }
+                                                    GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18) }
+                                                    GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.6) }
+                                                }
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "󰎈"
+                                                    color: root.cAccent
+                                                    font.pixelSize: 40
+                                                    font.family: "JetBrainsMono Nerd Font"
+                                                }
+                                            }
+
+                                            Image {
+                                                id: hoverArtImage
+                                                anchors.fill: parent
+                                                source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                cache: true
+                                                opacity: status === Image.Ready ? 1 : 0
+                                                Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                            }
+
+                                            // Faint vinyl grooves.
+                                            Canvas {
+                                                anchors.fill: parent
+                                                antialiasing: true
+                                                onPaint: {
+                                                    var ctx = getContext("2d")
+                                                    ctx.reset()
+                                                    var c = width / 2
+                                                    ctx.lineWidth = 1
+                                                    var radii = [57, 52, 47, 41, 34, 25]
+                                                    for (var i = 0; i < radii.length; i++) {
+                                                        ctx.strokeStyle = "rgba(255,255,255," + (0.04 + i * 0.004) + ")"
+                                                        ctx.beginPath()
+                                                        ctx.arc(c, c, radii[i], 0, Math.PI * 2)
+                                                        ctx.stroke()
+                                                    }
+                                                }
+                                                Component.onCompleted: requestPaint()
+                                            }
+                                        }
+
+                                        // Static glass highlight over the spinning record.
                                         Rectangle {
                                             anchors.fill: parent
-                                            visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
+                                            radius: 62
+                                            color: "transparent"
                                             gradient: Gradient {
-                                                GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.38) }
-                                                GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.14) }
-                                                GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.55) }
+                                                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
+                                                GradientStop { position: 0.30; color: Qt.rgba(1, 1, 1, 0.0) }
+                                                GradientStop { position: 0.75; color: Qt.rgba(0, 0, 0, 0.0) }
+                                                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.18) }
                                             }
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: "󰎈"
-                                                color: root.cAccent
-                                                font.pixelSize: 40
-                                                font.family: "JetBrainsMono Nerd Font"
-                                            }
-                                        }
-                                        Image {
-                                            id: hoverArtImage
-                                            anchors.fill: parent
-                                            source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
-                                            fillMode: Image.PreserveAspectCrop
-                                            asynchronous: true
-                                            cache: true
-                                            opacity: status === Image.Ready ? 1 : 0
-                                            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                                         }
                                         Rectangle {
                                             anchors.fill: parent
-                                            radius: 26
+                                            radius: 62
                                             color: "transparent"
                                             border.width: 1
                                             border.color: Qt.rgba(1, 1, 1, 0.14)
                                         }
+                                    }
+
+                                    // Center spindle hole.
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 12; height: 12; radius: 6
+                                        color: "#14141a"
+                                        border.width: 1
+                                        border.color: root.cAccentLine
+                                    }
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 4; height: 4; radius: 2
+                                        color: "#050508"
                                     }
                                 }
 
