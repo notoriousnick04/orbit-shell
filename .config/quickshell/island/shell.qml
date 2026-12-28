@@ -1214,7 +1214,7 @@ ShellRoot {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             width: root.hoverExpanded ? (root.mediaActive ? 600 : 560) : (root.mediaPlaying ? (root.batteryCharging ? 270 : 256) : (root.batteryCharging ? 176 : 150))
-            height: root.hoverExpanded ? (root.mediaActive ? 280 : 180) : 44
+            height: root.hoverExpanded ? (root.mediaActive ? 280 : 180) : 48
             visible: false
         }
 
@@ -1334,7 +1334,7 @@ ShellRoot {
                 }
             }
 
-            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
+            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 40))))))
             implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 520 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1363,7 +1363,7 @@ ShellRoot {
             Item {
                 id: statusRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 - 5 : 3.5
+                y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 - 5 : 5
                 width: root.hoverExpanded ? statusLayout.implicitWidth : pill.width
                 height: root.hoverExpanded ? statusLayout.implicitHeight : 18
                 visible: !root.panelOpen
@@ -2029,7 +2029,7 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 3 : 1.5)
+                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 3 : 2)
                 height: 5
                 spacing: 4
                 visible: !root.panelOpen && Hyprland.workspaces.values.length > 0
@@ -2055,7 +2055,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
-                anchors.bottomMargin: 4
+                anchors.bottomMargin: 5
                 height: 2.5
                 visible: root.mediaActive && !root.panelOpen && !root.hoverExpanded
                 Rectangle {
@@ -2077,7 +2077,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
-                anchors.bottomMargin: 2
+                anchors.bottomMargin: 3
                 height: 10
                 enabled: !root.hoverExpanded && root.mediaActive && !root.panelOpen && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
                 hoverEnabled: enabled
