@@ -17,6 +17,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - **Quickshell wallpaper layer** (`.config/quickshell/wallpaper/shell.qml`) — wallpaper background fallback/config
 - **Kitty** (`.config/kitty/kitty.conf`) — dark theme + cursor trail
 - **Fastfetch** (`.config/fastfetch/`) — minimal config + orbit logo (white SVG tinted to the active accent)
+- **SDDM login theme** (`sddm/themes/orbit/`) — Orbit 2.0 Qt 6 greeter: live blurred wallpaper, accent-tinted orbit mark and halo, glass sign-in card, session picker, power actions
 
 ## Features
 
@@ -28,6 +29,11 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - Media controls (MPRIS)
 - Volume/brightness OSD
 - Polkit authentication prompt (Quickshell polkit agent)
+- Orbit SDDM login theme that follows the desktop accent + wallpaper automatically
+
+<p align="center">
+  <img src="assets/sddm-preview.jpg" alt="Orbit SDDM login theme" width="820">
+</p>
 
 ## Dependencies (Arch)
 
@@ -35,7 +41,9 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - `quickshell`
 - `kitty`
 - `fastfetch`
-- `librsvg` (`rsvg-convert`, tints the fastfetch logo to the active accent)
+- `librsvg` (`rsvg-convert`, tints the fastfetch + SDDM logo to the active accent)
+- `ffmpeg` (blurs the active wallpaper for the SDDM login background)
+- `sddm` (login manager; needed only for the login theme)
 - `pipewire` + `wireplumber` (`wpctl`)
 - `networkmanager` (`nmcli`)
 - `bluez` / `bluez-utils` (`bluetoothctl`)
@@ -55,9 +63,9 @@ cd ~/orbit-shell
 ```
 
 The setup script provides 3 options:
-- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, and link the sudo toggle helper to `~/.config/quickshell/toggle-sudo.sh`
-- **Update** — pull latest changes and re-apply symlinks
-- **Uninstall** — remove orbit-shell symlinks (restores backups when found)
+- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, link the sudo toggle helper to `~/.config/quickshell/toggle-sudo.sh` and the SDDM sync helper to `~/.config/quickshell/update-background.sh`, and optionally install the Orbit SDDM theme
+- **Update** — pull latest changes and re-apply symlinks / helpers (re-prompts for the SDDM theme)
+- **Uninstall** — remove orbit-shell symlinks (restores backups when found); leaves the installed SDDM theme in place and prints the removal command
 
 You can also run commands directly:
 
@@ -109,7 +117,36 @@ The picker reads from this folder.
   - kitty (`~/.config/kitty/accent.conf`: cursor, active border, URL, selection, active tab) and reloads running kitty instances
   - fastfetch (`~/.config/fastfetch/config.jsonc`: title, module labels, separator dash line)
   - the fastfetch logo: `.config/fastfetch/logo.svg` is white with an `__ACCENT__` token; `applyAccent()` renders a tinted 512×512 PNG to `~/.cache/orbit-shell/logo.png`, which fastfetch shows via the kitty graphics protocol (`kitty-direct`, no ImageMagick needed)
+  - the SDDM login theme's live assets in `/var/tmp` (accent, orbit mark, halo, blurred wallpaper) via `~/.config/quickshell/update-background.sh`
   - README/branding assets live in `assets/` (`logo.svg`, white / accent / dark PNGs)
+
+## SDDM login theme
+
+`setup.sh` offers to install it, or run the installer directly:
+
+```bash
+sudo ~/orbit-shell/sddm/install.sh
+```
+
+What the installer does:
+
+- Copies `sddm/themes/orbit/` to `/usr/share/sddm/themes/orbit/`
+- Writes `/etc/sddm.conf.d/orbit.conf` with `[Theme] Current=orbit`
+- Runs `sddm/update-background.sh` as the invoking desktop user to seed the live assets
+
+How the theme works:
+
+- `Main.qml` is a self-contained Qt 6 QML theme on a fixed 1920×1080 stage scaled to fit any resolution; no `SddmComponents` controls or popup modules, custom overlays for the session dropdown, user switch, power pills, spinner, error and Caps Lock messages
+- The greeter reads live assets from `/var/tmp` and falls back to the bundled green/default files in the theme directory:
+  - `/var/tmp/orbit-sddm-background.jpg` — blurred + dimmed active wallpaper (ffmpeg)
+  - `/var/tmp/orbit-sddm-logo.png` — orbit mark tinted to the active accent (`rsvg-convert` from `logo.svg`)
+  - `/var/tmp/orbit-sddm-glow.png` — accent halo behind the card
+  - `/var/tmp/orbit-sddm-accent.qml` — live accent hex (a tiny QML object loaded via `Loader`, because Qt 6 blocks local-file XHR by default); `/var/tmp/orbit-sddm.accent` carries the same hex as plain text
+- The island calls `~/.config/quickshell/update-background.sh` in the background after every accent save and wallpaper save, so the login screen follows the desktop without root
+- The repo/installed theme keeps a green `#a6e3a1` fallback (`theme.conf`, `logo.png`, `glow.png`, `background.jpg`); the legacy `sddm/sddm.conf` is kept for reference, the live setting lives in `/etc/sddm.conf.d/orbit.conf`
+- Preview without logging out: `sudo sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/orbit`
+
+Requirements: `sddm` (Qt 6 greeter), `librsvg`, `ffmpeg`, `ttf-jetbrains-mono-nerd` (icons are Nerd Font glyphs).
 
 ## Passwordless sudo (Settings → System → Passwordless sudo)
 

@@ -12,6 +12,8 @@ DEPS=(
   kitty
   fastfetch
   librsvg
+  ffmpeg
+  sddm
   pipewire
   wireplumber
   networkmanager
@@ -36,9 +38,9 @@ warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[ok]\033[0m %s\n' "$*"; }
 err()  { printf '\033[1;31m[err]\033[0m %s\n' "$*"; }
 
-install_toggle_sudo() {
-  local script="$REPO_DIR/scripts/toggle-sudo.sh"
-  local link="$CONFIG_DIR/quickshell/toggle-sudo.sh"
+link_helper() {
+  local script="$1"
+  local link="$2"
 
   if [ ! -f "$script" ]; then
     warn "Missing helper script: $script"
@@ -46,6 +48,10 @@ install_toggle_sudo() {
   fi
 
   mkdir -p "$(dirname "$link")"
+  if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$(readlink -f "$script")" ]; then
+    chmod +x "$script"
+    return
+  fi
   if [ -e "$link" ] && [ ! -L "$link" ]; then
     warn "Skipping $link (a real file already exists there)"
     return
@@ -54,6 +60,40 @@ install_toggle_sudo() {
   ln -sfn "$script" "$link"
   chmod +x "$script"
   ok "Linked $link -> $script"
+}
+
+install_toggle_sudo() {
+  link_helper "$REPO_DIR/scripts/toggle-sudo.sh" "$CONFIG_DIR/quickshell/toggle-sudo.sh"
+}
+
+install_sddm_sync() {
+  link_helper "$REPO_DIR/sddm/update-background.sh" "$CONFIG_DIR/quickshell/update-background.sh"
+}
+
+install_sddm_theme() {
+  local script="$REPO_DIR/sddm/install.sh"
+
+  if [ ! -f "$script" ]; then
+    warn "Missing SDDM installer: $script"
+    return
+  fi
+  if [ ! -d /usr/share/sddm ]; then
+    info "SDDM is not installed; skipping login theme."
+    return
+  fi
+
+  printf "Install the Orbit SDDM login theme to /usr/share/sddm/themes/orbit? [y/N] "
+  read -r ans
+  if [[ ! "$ans" =~ ^[Yy]$ ]]; then
+    warn "Skipping SDDM theme install. Run later: sudo $script"
+    return
+  fi
+
+  if sudo bash "$script"; then
+    ok "Orbit SDDM theme installed"
+  else
+    warn "SDDM theme install failed; rerun: sudo $script"
+  fi
 }
 
 backup_and_link() {
@@ -111,6 +151,8 @@ do_install() {
     backup_and_link "$src" "$dst"
   done
   install_toggle_sudo
+  install_sddm_sync
+  install_sddm_theme
 
   ok "Install complete."
   echo
@@ -138,6 +180,8 @@ do_update() {
     backup_and_link "$src" "$dst"
   done
   install_toggle_sudo
+  install_sddm_sync
+  install_sddm_theme
 
   ok "Update complete."
   info "Reload Hyprland and restart Quickshell if needed:"
@@ -205,7 +249,16 @@ do_uninstall() {
     ok "Removed symlink: $sudo_link"
   fi
 
+  local sddm_link="$CONFIG_DIR/quickshell/update-background.sh"
+  if [ -L "$sddm_link" ] && [ "$(readlink -f "$sddm_link")" = "$(readlink -f "$REPO_DIR/sddm/update-background.sh")" ]; then
+    rm "$sddm_link"
+    ok "Removed symlink: $sddm_link"
+  fi
+
   ok "Uninstall complete."
+  if [ -d /usr/share/sddm/themes/orbit ]; then
+    info "Installed SDDM theme left in /usr/share/sddm/themes/orbit (remove with: sudo rm -rf /usr/share/sddm/themes/orbit /etc/sddm.conf.d/orbit.conf)"
+  fi
   warn "If orbit-shell is running, restart/reload Hyprland or stop Quickshell manually."
 }
 

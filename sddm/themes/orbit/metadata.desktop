@@ -1,12 +1,16 @@
 [SddmGreeterTheme]
 Name=Orbit
-Description=Minimal dark Orbit Shell login theme
+Description=Orbit Shell login theme — glass card, live clock and wallpaper, accent-tinted orbit mark
 Author=Orbit Shell
-Version=1.0
-Website=
-Screenshot=
+Copyright=(c) 2026 Orbit Shell
+License=MIT
+Type=sddm-theme
+Version=2.0
+Website=https://github.com/notoriousnick04/orbit-shell
+Screenshot=preview.jpg
 MainScript=Main.qml
-ConfigFile=
+ConfigFile=theme.conf
 TranslationsDirectory=
 Theme-Id=orbit
 Theme-API=2.0
+QtVersion=6

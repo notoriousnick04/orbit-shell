@@ -14,6 +14,7 @@ ShellRoot {
     readonly property string homeDir: String(Quickshell.env("HOME") || "")
     readonly property string configHome: String(Quickshell.env("XDG_CONFIG_HOME") || (homeDir + "/.config"))
     readonly property string cacheHome: homeDir + "/.cache"
+    readonly property string sddmSyncScript: configHome + "/quickshell/update-background.sh"
     readonly property string toggleSudoScript: configHome + "/quickshell/toggle-sudo.sh"
 
     property var notifications: []
@@ -452,7 +453,10 @@ ShellRoot {
     }
 
     function saveWallpaperPath(path) {
-        saveWallpaper.command = ["sh", "-c", "mkdir -p " + shellQuote(configHome + "/quickshell") + " && printf '%s' " + shellQuote(path) + " > " + shellQuote(configHome + "/quickshell/wallpaper.txt")]
+        saveWallpaper.command = ["sh", "-c",
+            "mkdir -p " + shellQuote(configHome + "/quickshell") + " && " +
+            "printf '%s' " + shellQuote(path) + " > " + shellQuote(configHome + "/quickshell/wallpaper.txt") + " && " +
+            "{ [ -f " + shellQuote(sddmSyncScript) + " ] && (sh " + shellQuote(sddmSyncScript) + " >/dev/null 2>&1 &) ; } || true"]
         saveWallpaper.running = true
     }
     function setWallpaper(path) {
@@ -527,6 +531,7 @@ ShellRoot {
             "sed " + shellQuote("s/__ACCENT__/" + color + "/g") + " " + shellQuote(ffLogo) + " | " +
             "rsvg-convert -w 512 -h 512 -o " + shellQuote(logoOut + ".tmp") + " && " +
             "mv -f " + shellQuote(logoOut + ".tmp") + " " + shellQuote(logoOut) + "; } || true; " +
+            "{ [ -f " + shellQuote(sddmSyncScript) + " ] && (sh " + shellQuote(sddmSyncScript) + " >/dev/null 2>&1 &) ; } || true; " +
             "pkill -USR1 -x kitty >/dev/null 2>&1 || true"]
         saveAccent.running = true
     }
