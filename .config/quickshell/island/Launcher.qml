@@ -38,7 +38,6 @@ ColumnLayout {
                             if (shellRoot.searchText !== text) {
                                 shellRoot.searchText = text
                                 shellRoot.selectedIndex = 0
-                                shellRoot.refreshApps()
                             }
                         }
                         onVisibleChanged: {

@@ -90,8 +90,38 @@ ShellRoot {
 
     property string searchText: ""
     property int selectedIndex: 0
-    property var appResults: []
-    property var allApps: []
+
+    // Reactive to DesktopEntries.applications.values (ObjectModel updates as entries load),
+    // so opening the launcher never snapshots an empty/unpopulated model.
+    readonly property var allApps: {
+        var list = DesktopEntries.applications ? DesktopEntries.applications.values : []
+        var apps = []
+        for (var i = 0; i < list.length; i++) {
+            var app = list[i]
+            if (!app || app.noDisplay) continue
+            apps.push({
+                name: app.name || "",
+                genericName: app.genericName || "",
+                icon: app.icon || "",
+                entry: app,
+                nameLower: (app.name || "").toLowerCase(),
+                genericLower: (app.genericName || "").toLowerCase()
+            })
+        }
+        apps.sort(function(a, b) { return a.nameLower.localeCompare(b.nameLower) })
+        return apps
+    }
+    readonly property var appResults: {
+        var q = searchText.toLowerCase().trim()
+        if (q === "") return allApps
+        var out = []
+        for (var i = 0; i < allApps.length; i++) {
+            var a = allApps[i]
+            if (a.nameLower.indexOf(q) !== -1 || a.genericLower.indexOf(q) !== -1) out.push(a)
+        }
+        return out
+    }
+    onAppResultsChanged: if (selectedIndex >= appResults.length) selectedIndex = Math.max(0, appResults.length - 1)
 
     property string wallpaperDir: "/home/anatolio/Pictures/Wallpapers"
     property string wallpaperPath: ""
@@ -248,42 +278,6 @@ ShellRoot {
         root.polkitPassword = ""
     }
 
-    function loadApps() {
-        var src = DesktopEntries.applications
-        var list = src && src.values ? src.values : []
-        var apps = []
-        for (var i = 0; i < list.length; i++) {
-            var app = list[i]
-            if (!app || app.noDisplay) continue
-            apps.push({
-                name: app.name || "",
-                genericName: app.genericName || "",
-                icon: app.icon || "",
-                entry: app,
-                nameLower: (app.name || "").toLowerCase(),
-                genericLower: (app.genericName || "").toLowerCase()
-            })
-        }
-        apps.sort(function(a, b) { return a.nameLower.localeCompare(b.nameLower) })
-        allApps = apps
-    }
-
-    function refreshApps() {
-        loadApps()
-        var q = searchText.toLowerCase().trim()
-        if (q === "") {
-            appResults = allApps.slice()
-        } else {
-            var out = []
-            for (var i = 0; i < allApps.length; i++) {
-                var a = allApps[i]
-                if (a.nameLower.indexOf(q) !== -1 || a.genericLower.indexOf(q) !== -1) out.push(a)
-            }
-            appResults = out
-        }
-        if (selectedIndex >= appResults.length) selectedIndex = Math.max(0, appResults.length - 1)
-    }
-
     function closePanels() {
         launcherOpen = false
         wallpaperPickerOpen = false
@@ -304,15 +298,12 @@ ShellRoot {
         searchText = ""
         selectedIndex = 0
         launcherOpen = true
-        refreshApps()
-        launcherRetryTimer.restart()
         launcherPanel.focusInput()
     }
     function closeLauncher() {
         launcherOpen = false
         searchText = ""
         selectedIndex = 0
-        launcherRetryTimer.stop()
     }
     function toggleLauncher() {
         if (launcherOpen) closeLauncher()
@@ -619,16 +610,6 @@ ShellRoot {
         id: brightnessApplyTimer; interval: 60; repeat: false
         onTriggered: if (root.pendingBrightness >= 0) { root.runCmd("brightnessctl set " + root.pendingBrightness + "%"); root.pendingBrightness = -1 }
     }
-    Timer {
-        id: launcherRetryTimer
-        interval: 2000
-        repeat: true
-        onTriggered: {
-            if (!root.launcherOpen) { stop(); return }
-            root.refreshApps()
-        }
-    }
-
     Process {
         id: wifiStatusProc
         command: ["sh", "-c", "nmcli -t -f WIFI g 2>/dev/null; echo '---'; nmcli -t -f TYPE,STATE,CONNECTION dev status 2>/dev/null | awk -F: '$1==\"wifi\" && $2==\"connected\" {print $3; exit}'"]
