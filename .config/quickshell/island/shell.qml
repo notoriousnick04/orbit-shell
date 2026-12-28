@@ -225,6 +225,20 @@ ShellRoot {
         if (a !== "" && t !== "") return a + " - " + t
         return t !== "" ? t : (mediaPlaying ? "Playing" : "Paused")
     }
+    readonly property real mediaLength: activePlayer && activePlayer.length > 0 ? activePlayer.length : 0
+    readonly property real mediaPosition: activePlayer && activePlayer.position > 0 ? Math.min(activePlayer.position, mediaLength > 0 ? mediaLength : activePlayer.position) : 0
+    readonly property real mediaProgress: mediaLength > 0 ? Math.max(0, Math.min(1, mediaPosition / mediaLength)) : 0
+    function mediaTime(sec) {
+        var total = Math.max(0, Math.floor(Number(sec) || 0))
+        var m = Math.floor(total / 60)
+        var s = total % 60
+        return m + ":" + (s < 10 ? "0" : "") + s
+    }
+    function seekMediaTo(fraction) {
+        if (!activePlayer || mediaLength <= 0 || !activePlayer.canSeek) return
+        var f = Math.max(0, Math.min(1, fraction))
+        activePlayer.position = f * mediaLength
+    }
 
     readonly property int accentCustomIndex: accentOptions.length
     readonly property bool customAccentActive: accentIndex === accentCustomIndex
@@ -1253,6 +1267,61 @@ ShellRoot {
             border.width: root.mediaPlaying ? 2 : 1
             clip: true
 
+            // Ambient album-art backdrop behind the expanded media controls.
+            Item {
+                id: ambientContent
+                anchors.fill: parent
+                visible: false
+                Image {
+                    id: ambientArt
+                    anchors.fill: parent
+                    source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
+                    sourceSize.width: 40
+                    sourceSize.height: 40
+                    opacity: 0.75
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.62) }
+                        GradientStop { position: 0.55; color: Qt.rgba(0.08, 0.08, 0.10, 0.38) }
+                        GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.72) }
+                    }
+                }
+            }
+            Rectangle {
+                id: ambientMask
+                anchors.fill: parent
+                radius: pill.radius
+                color: "black"
+                visible: false
+            }
+            MultiEffect {
+                source: ambientContent
+                anchors.fill: ambientContent
+                maskEnabled: true
+                maskSource: ambientMask
+                opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen) ? 1 : 0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            }
+            // Accent wash fallback/tint over the ambient layer.
+            Rectangle {
+                anchors.fill: parent
+                radius: pill.radius
+                opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen) ? 1 : 0
+                visible: opacity > 0.01
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.20) }
+                    GradientStop { position: 0.45; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.02) }
+                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.16) }
+                }
+                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            }
+
             // Glass sheen: top highlight fading into the panel body.
             Rectangle {
                 anchors.fill: parent
@@ -1266,7 +1335,7 @@ ShellRoot {
             }
 
             implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 36))))))
-            implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 430 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
+            implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 470 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
             Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1473,97 +1542,189 @@ ShellRoot {
                             }
                         }
 
-                        // Media controls (when active)
-                        Row {
+                        // Media controls (revamped card)
+                        Item {
                             id: mediaHoverRow
                             property bool shown: false
+                            width: 420
+                            height: 66
                             visible: opacity > 0.01
                             opacity: (shown && root.hoverExpanded && !root.panelOpen && root.mediaActive) ? 1 : 0
-                            spacing: 10
-                            Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                             function updateShown() { if (root.hoverExpanded && !root.panelOpen && root.mediaActive) mediaShowTimer.restart(); else { shown = false; mediaShowTimer.stop() } }
                             Component.onCompleted: updateShown()
                             Connections { target: root; function onHoverExpandedChanged() { mediaHoverRow.updateShown() } function onMediaActiveChanged() { mediaHoverRow.updateShown() } function onPanelOpenChanged() { mediaHoverRow.updateShown() } }
                             Timer { id: mediaShowTimer; interval: 150; repeat: false; onTriggered: mediaHoverRow.shown = true }
 
+                            // Album art with accent frame
                             Rectangle {
-                                width: 34; height: 34; radius: 10; color: root.cSurfaceInset; border.width: 1; border.color: root.cBorder; clip: true
+                                id: hoverArtFrame
+                                width: 66; height: 66; radius: 18
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: root.cSurfaceInset
+                                border.width: 1
+                                border.color: root.cAccentLine
+                                clip: true
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.34) }
+                                        GradientStop { position: 1.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.06) }
+                                    }
+                                }
                                 Image {
+                                    id: hoverArtImage
                                     anchors.fill: parent
                                     source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
-                                    visible: source !== ""
+                                    cache: true
+                                    opacity: status === Image.Ready ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 18
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Qt.rgba(1, 1, 1, 0.10)
                                 }
                                 Text {
                                     anchors.centerIn: parent
                                     visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
-                                    text: "󰎈"; color: root.accentColor; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"
+                                    text: "󰎈"
+                                    color: root.cAccent
+                                    font.pixelSize: 22
+                                    font.family: "JetBrainsMono Nerd Font"
                                 }
                             }
 
                             Column {
-                                width: 160
-                                spacing: 2
-
-                                Item {
-                                    id: hoverTitleBox
-                                    width: parent.width
-                                    height: hoverTitleText.implicitHeight
-                                    clip: true
-                                    property real overflow: Math.max(0, hoverTitleText.implicitWidth - width)
-                                    Text {
-                                        id: hoverTitleText
-                                        text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
-                                        color: root.cText
-                                        font.pixelSize: 11
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        x: 0
-                                    }
-                                    SequentialAnimation {
-                                        running: hoverTitleBox.overflow > 0 && root.mediaActive && root.hoverExpanded && !root.panelOpen
-                                        loops: Animation.Infinite
-                                        PropertyAction { target: hoverTitleText; property: "x"; value: 0 }
-                                        PauseAnimation { duration: 1200 }
-                                        NumberAnimation { target: hoverTitleText; property: "x"; to: -hoverTitleBox.overflow; duration: Math.max(1200, hoverTitleBox.overflow * 35); easing.type: Easing.Linear }
-                                        PauseAnimation { duration: 900 }
-                                        NumberAnimation { target: hoverTitleText; property: "x"; to: 0; duration: 350; easing.type: Easing.OutCubic }
-                                    }
-                                }
-
-                                Item {
-                                    id: hoverArtistBox
-                                    width: parent.width
-                                    height: hoverArtistText.implicitHeight
-                                    clip: true
-                                    property real overflow: Math.max(0, hoverArtistText.implicitWidth - width)
-                                    Text {
-                                        id: hoverArtistText
-                                        text: root.mediaArtist !== "" ? root.mediaArtist : "Unknown artist"
-                                        color: root.cTextMuted
-                                        font.pixelSize: 10
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        x: 0
-                                    }
-                                    SequentialAnimation {
-                                        running: hoverArtistBox.overflow > 0 && root.mediaActive && root.hoverExpanded && !root.panelOpen
-                                        loops: Animation.Infinite
-                                        PropertyAction { target: hoverArtistText; property: "x"; value: 0 }
-                                        PauseAnimation { duration: 1200 }
-                                        NumberAnimation { target: hoverArtistText; property: "x"; to: -hoverArtistBox.overflow; duration: Math.max(1200, hoverArtistBox.overflow * 35); easing.type: Easing.Linear }
-                                        PauseAnimation { duration: 900 }
-                                        NumberAnimation { target: hoverArtistText; property: "x"; to: 0; duration: 350; easing.type: Easing.OutCubic }
-                                    }
-                                }
-                            }
-
-                            Row {
-                                spacing: 10
+                                id: hoverMediaInfo
+                                anchors.left: hoverArtFrame.right
+                                anchors.leftMargin: 14
+                                anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                Text { text: "󰒮"; color: prevMa.containsMouse ? root.cAccent : root.cTextDim; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous() } }
-                                Text { text: root.mediaPlaying ? "󰏤" : "󰐊"; color: playMa.containsMouse ? root.cAccent : root.cText; font.pixelSize: 15; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying() } }
-                                Text { text: "󰒭"; color: nextMa.containsMouse ? root.cAccent : root.cTextDim; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next() } }
+                                spacing: 5
+
+                                Text {
+                                    id: hoverTitleText
+                                    width: parent.width
+                                    text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
+                                    color: root.cText
+                                    font.pixelSize: 13
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                }
+                                Text {
+                                    id: hoverArtistText
+                                    width: parent.width
+                                    text: root.mediaArtist !== "" ? root.mediaArtist : (root.activePlayer && root.activePlayer.identity ? root.activePlayer.identity : "Unknown artist")
+                                    color: root.cTextMuted
+                                    font.pixelSize: 10
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                }
+
+                                Item {
+                                    width: parent.width
+                                    height: 32
+
+                                    Row {
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 8
+
+                                        Rectangle {
+                                            width: 26; height: 26; radius: 9
+                                            color: prevMa.containsMouse ? root.cHover : "transparent"
+                                            Behavior on color { ColorAnimation { duration: 100 } }
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "󰒮"
+                                                color: prevMa.containsMouse ? root.cAccent : root.cTextDim
+                                                font.pixelSize: 14
+                                                font.family: "JetBrainsMono Nerd Font"
+                                            }
+                                            MouseArea {
+                                                id: prevMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                enabled: root.activePlayer && root.activePlayer.canGoPrevious
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous()
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: 32; height: 32; radius: 16
+                                            color: playMa.containsMouse ? Qt.lighter(root.cAccent, 1.12) : root.cAccent
+                                            scale: playMa.containsMouse ? 1.06 : 1
+                                            Behavior on color { ColorAnimation { duration: 120 } }
+                                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.mediaPlaying ? "󰏤" : "󰐊"
+                                                color: "#14141a"
+                                                font.pixelSize: 16
+                                                font.family: "JetBrainsMono Nerd Font"
+                                            }
+                                            MouseArea {
+                                                id: playMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                enabled: root.activePlayer && root.activePlayer.canTogglePlaying
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying()
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: 26; height: 26; radius: 9
+                                            color: nextMa.containsMouse ? root.cHover : "transparent"
+                                            Behavior on color { ColorAnimation { duration: 100 } }
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "󰒭"
+                                                color: nextMa.containsMouse ? root.cAccent : root.cTextDim
+                                                font.pixelSize: 14
+                                                font.family: "JetBrainsMono Nerd Font"
+                                            }
+                                            MouseArea {
+                                                id: nextMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                enabled: root.activePlayer && root.activePlayer.canGoNext
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next()
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.mediaTime(root.mediaPosition) + " / " + root.mediaTime(root.mediaLength)
+                                        color: root.cTextFaint
+                                        font.pixelSize: 9
+                                        font.family: "JetBrainsMono Nerd Font"
+                                    }
+                                }
                             }
+
+                            // Fade text slightly on track change.
+                            SequentialAnimation {
+                                id: mediaTextSwap
+                                PropertyAction { target: hoverMediaInfo; property: "opacity"; value: 0.35 }
+                                NumberAnimation { target: hoverMediaInfo; property: "opacity"; to: 1; duration: 220; easing.type: Easing.OutCubic }
+                            }
+                            Connections { target: root; function onMediaTitleChanged() { mediaTextSwap.restart() } function onMediaArtistChanged() { mediaTextSwap.restart() } }
                         }
                     }
 
@@ -1612,12 +1773,36 @@ ShellRoot {
                         Connections { target: root; function onHoverExpandedChanged() { compactMediaRow.updateShown() } function onMediaPlayingChanged() { compactMediaRow.updateShown() } function onPanelOpenChanged() { compactMediaRow.updateShown() } }
                         Timer { id: compactShowTimer; interval: 140; repeat: false; onTriggered: compactMediaRow.shown = true }
 
+                        Rectangle {
+                            width: 18; height: 18; radius: 5
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.cAccentSoft
+                            border.width: 1
+                            border.color: root.cAccentLine
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                visible: status === Image.Ready
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
+                                text: "󰎈"
+                                color: root.cAccent
+                                font.pixelSize: 9
+                                font.family: "JetBrainsMono Nerd Font"
+                            }
+                        }
+
                         Item {
                             width: 18
-                            height: 14
+                            height: 18
                             Row {
-                                anchors.bottom: parent.bottom
-                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.centerIn: parent
                                 spacing: 2
                                 height: 14
                                 Repeater {
@@ -1643,7 +1828,7 @@ ShellRoot {
                         Item {
                             id: mediaTitleBox
                             width: 90
-                            height: mediaTitleText.implicitHeight
+                            height: 18
                             clip: true
                             property real overflow: Math.max(0, mediaTitleText.implicitWidth - width)
                             Text {
@@ -1652,6 +1837,7 @@ ShellRoot {
                                 color: root.cTextDim
                                 font.pixelSize: 11
                                 font.family: "JetBrainsMono Nerd Font"
+                                anchors.verticalCenter: parent.verticalCenter
                                 x: 0
                             }
                             SequentialAnimation {
@@ -1710,6 +1896,45 @@ ShellRoot {
                     }
                 }
             }
+            // Hairline playback progress along the pill's bottom edge.
+            Item {
+                id: mediaProgressBar
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 3
+                visible: root.mediaActive && !root.panelOpen
+                Rectangle {
+                    anchors.fill: parent
+                    color: Qt.rgba(1, 1, 1, 0.05)
+                }
+                Rectangle {
+                    height: parent.height
+                    width: parent.width * root.mediaProgress
+                    color: root.cAccent
+                    radius: 1.5
+                }
+                Rectangle {
+                    visible: root.hoverExpanded && root.mediaActive && !root.panelOpen
+                    width: 7; height: 7; radius: 3.5
+                    color: root.cAccent
+                    y: (parent.height - height) / 2
+                    x: Math.max(0, Math.min(parent.width - width, parent.width * root.mediaProgress - width / 2))
+                }
+            }
+            MouseArea {
+                id: mediaSeekArea
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 14
+                enabled: root.hoverExpanded && root.mediaActive && !root.panelOpen && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
+                hoverEnabled: enabled
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                acceptedButtons: Qt.LeftButton
+                onClicked: (mouse) => root.seekMediaTo(mouse.x / width)
+            }
+
             Launcher {
                 id: launcherPanel
                 shellRoot: root
