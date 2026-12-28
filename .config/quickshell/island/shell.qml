@@ -1545,9 +1545,22 @@ ShellRoot {
                                         border.color: root.cAccentLine
                                         clip: true
 
+                                        // Circular mask: Qt's Rectangle clip is rectangular,
+                                        // so the spinning square artwork needs a real round mask.
+                                        Rectangle {
+                                            id: vinylMask
+                                            anchors.fill: hoverArtFrame
+                                            anchors.margins: 2
+                                            radius: 60
+                                            color: "black"
+                                            visible: false
+                                            layer.enabled: true
+                                        }
+
                                         Item {
                                             id: vinylDisc
                                             anchors.fill: parent
+                                            anchors.margins: 2
 
                                             RotationAnimator on rotation {
                                                 from: 0; to: 360
@@ -1557,59 +1570,72 @@ ShellRoot {
                                                 direction: RotationAnimator.Clockwise
                                             }
 
-                                            Rectangle {
+                                            Item {
+                                                id: vinylContent
                                                 anchors.fill: parent
-                                                visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
-                                                gradient: Gradient {
-                                                    GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42) }
-                                                    GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18) }
-                                                    GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.6) }
-                                                }
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "󰎈"
-                                                    color: root.cAccent
-                                                    font.pixelSize: 40
-                                                    font.family: "JetBrainsMono Nerd Font"
-                                                }
-                                            }
 
-                                            Image {
-                                                id: hoverArtImage
-                                                anchors.fill: parent
-                                                source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
-                                                fillMode: Image.PreserveAspectCrop
-                                                asynchronous: true
-                                                cache: true
-                                                opacity: status === Image.Ready ? 1 : 0
-                                                Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-                                            }
-
-                                            // Faint vinyl grooves.
-                                            Canvas {
-                                                anchors.fill: parent
-                                                antialiasing: true
-                                                onPaint: {
-                                                    var ctx = getContext("2d")
-                                                    ctx.reset()
-                                                    var c = width / 2
-                                                    ctx.lineWidth = 1
-                                                    var radii = [57, 52, 47, 41, 34, 25]
-                                                    for (var i = 0; i < radii.length; i++) {
-                                                        ctx.strokeStyle = "rgba(255,255,255," + (0.04 + i * 0.004) + ")"
-                                                        ctx.beginPath()
-                                                        ctx.arc(c, c, radii[i], 0, Math.PI * 2)
-                                                        ctx.stroke()
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
+                                                    gradient: Gradient {
+                                                        GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42) }
+                                                        GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18) }
+                                                        GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.6) }
+                                                    }
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "󰎈"
+                                                        color: root.cAccent
+                                                        font.pixelSize: 40
+                                                        font.family: "JetBrainsMono Nerd Font"
                                                     }
                                                 }
-                                                Component.onCompleted: requestPaint()
+
+                                                Image {
+                                                    id: hoverArtImage
+                                                    anchors.fill: parent
+                                                    source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    asynchronous: true
+                                                    cache: true
+                                                    opacity: status === Image.Ready ? 1 : 0
+                                                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                                }
+
+                                                // Faint vinyl grooves.
+                                                Canvas {
+                                                    anchors.fill: parent
+                                                    antialiasing: true
+                                                    onPaint: {
+                                                        var ctx = getContext("2d")
+                                                        ctx.reset()
+                                                        var c = width / 2
+                                                        ctx.lineWidth = 1
+                                                        var radii = [57, 52, 47, 41, 34, 25]
+                                                        for (var i = 0; i < radii.length; i++) {
+                                                            ctx.strokeStyle = "rgba(255,255,255," + (0.04 + i * 0.004) + ")"
+                                                            ctx.beginPath()
+                                                            ctx.arc(c, c, radii[i], 0, Math.PI * 2)
+                                                            ctx.stroke()
+                                                        }
+                                                    }
+                                                    Component.onCompleted: requestPaint()
+                                                }
+                                            }
+
+                                            MultiEffect {
+                                                anchors.fill: parent
+                                                source: vinylContent
+                                                maskEnabled: true
+                                                maskSource: vinylMask
                                             }
                                         }
 
                                         // Static glass highlight over the spinning record.
                                         Rectangle {
                                             anchors.fill: parent
-                                            radius: 62
+                                            anchors.margins: 2
+                                            radius: 60
                                             color: "transparent"
                                             gradient: Gradient {
                                                 GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
@@ -1620,7 +1646,8 @@ ShellRoot {
                                         }
                                         Rectangle {
                                             anchors.fill: parent
-                                            radius: 62
+                                            anchors.margins: 2
+                                            radius: 60
                                             color: "transparent"
                                             border.width: 1
                                             border.color: Qt.rgba(1, 1, 1, 0.14)
