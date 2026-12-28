@@ -888,10 +888,31 @@ ShellRoot {
                 savedNames = []
                 afterMarker = false
             } else {
-                var completed = nets.slice()
-                for (var i = 0; i < completed.length; i++) {
-                    completed[i].saved = savedNames.indexOf(completed[i].ssid) !== -1
+                var bySsid = {}
+                for (var i = 0; i < nets.length; i++) {
+                    var n = nets[i]
+                    var sig = parseInt(n.signal, 10) || 0
+                    var prev = bySsid[n.ssid]
+                    if (!prev) {
+                        bySsid[n.ssid] = {
+                            active: n.active,
+                            ssid: n.ssid,
+                            signal: sig,
+                            security: n.security,
+                            saved: savedNames.indexOf(n.ssid) !== -1
+                        }
+                    } else {
+                        if (n.active) prev.active = true
+                        if (sig > prev.signal) prev.signal = sig
+                        if ((prev.security === "" || prev.security === "--") && n.security !== "") prev.security = n.security
+                    }
                 }
+                var completed = []
+                for (var key in bySsid) completed.push(bySsid[key])
+                completed.sort(function(a, b) {
+                    if (a.active !== b.active) return a.active ? -1 : 1
+                    return b.signal - a.signal
+                })
                 root.wifiNetworks = completed
             }
         }
@@ -1294,7 +1315,7 @@ ShellRoot {
                 }
             }
 
-            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 430 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 40))))))
+            implicitHeight: root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 409 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : 40))))))
             implicitWidth: root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 520 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132))))))))
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1470,7 +1491,7 @@ ShellRoot {
                                 id: wifiRow
                                 property bool shown: false
                                 property bool connected: root.wifiEnabled && root.wifiSsid !== "Not connected" && root.wifiSsid !== "Wi-Fi off"
-                                property string wifiIcon: !root.wifiEnabled ? "󰤭" : (connected ? "󰤨" : "󰤯")
+                                property string wifiIcon: !root.wifiEnabled ? "󰤭" : (connected ? "󰖩" : "󰤯")
                                 property string wifiColor: connected ? accentColor : "#8a8a90"
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen) ? 1 : 0

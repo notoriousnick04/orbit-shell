@@ -138,7 +138,7 @@ RowLayout {
 
         Repeater {
             model: [
-                { id: "network", icon: "󰤨", label: "Network" },
+                { id: "network", icon: "󰖩", label: "Network" },
                 { id: "bluetooth", icon: "󰂯", label: "Bluetooth" },
                 { id: "appearance", icon: "󰏘", label: "Appearance" },
                 { id: "defaults", icon: "󰅴", label: "Default Apps" },
