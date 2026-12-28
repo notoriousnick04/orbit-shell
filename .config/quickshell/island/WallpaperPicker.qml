@@ -1,36 +1,90 @@
 import QtQuick
 import QtQuick.Layouts
 
-ColumnLayout {
-    id: pickerCol
+Item {
+    id: pickerRoot
     required property var shellRoot
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 10
-                visible: shellRoot.wallpaperPickerOpen
-                opacity: pickerShown ? 1 : 0
-                property bool pickerShown: false
-                focus: shellRoot.wallpaperPickerOpen && !shellRoot.wallpaperDownloadMode
-                Keys.onTabPressed: shellRoot.wallpaperDownloadMode ? shellRoot.closeWallpaperDownload() : shellRoot.openWallpaperDownload()
-                Keys.onEscapePressed: shellRoot.wallpaperDownloadMode ? shellRoot.closeWallpaperDownload() : shellRoot.closeWallpaperPicker()
-                Keys.onLeftPressed: { if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperIndex - 1) }
-                Keys.onRightPressed: { if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + 1) }
-                Keys.onUpPressed: { if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperIndex - 3) }
-                Keys.onDownPressed: { if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + 3) }
-                Keys.onReturnPressed: { if (!shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length > 0) shellRoot.setWallpaper(shellRoot.wallpaperFiles[Math.max(0, Math.min(shellRoot.wallpaperIndex, shellRoot.wallpaperFiles.length - 1))]) }
-                Keys.onPressed: (event) => {
-                    if (!shellRoot.wallpaperDownloadMode && (event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D && shellRoot.wallpaperFiles.length > 0) {
-                        var p = shellRoot.wallpaperFiles[Math.max(0, Math.min(shellRoot.wallpaperIndex, shellRoot.wallpaperFiles.length - 1))]
-                        shellRoot.deleteWallpaper(p)
-                        event.accepted = true
-                    }
-                }
-                onVisibleChanged: {
-                    if (visible) { forceActiveFocus(); pickerShowTimer.restart(); shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperFiles.indexOf(shellRoot.wallpaperPath)) }
-                    else { pickerShown = false; pickerShowTimer.stop() }
-                }
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Timer { id: pickerShowTimer; interval: 150; repeat: false; onTriggered: pickerCol.pickerShown = true }
+    anchors.fill: parent
+    implicitWidth: pickerCol.implicitWidth
+    implicitHeight: pickerCol.implicitHeight
+    visible: shellRoot.wallpaperPickerOpen
+    opacity: pickerShown ? 1 : 0
+    property bool pickerShown: false
+    property string confirmDeletePath: ""
+    property bool deleteConfirmYes: false
+    focus: shellRoot.wallpaperPickerOpen && !shellRoot.wallpaperDownloadMode
+
+    function requestDelete(path) {
+        if (!path) return
+        confirmDeletePath = path
+        deleteConfirmYes = false
+    }
+    function cancelDelete() {
+        confirmDeletePath = ""
+        deleteConfirmYes = false
+        forceActiveFocus()
+    }
+    function confirmDelete() {
+        var p = confirmDeletePath
+        confirmDeletePath = ""
+        deleteConfirmYes = false
+        if (p !== "") shellRoot.deleteWallpaper(p)
+        forceActiveFocus()
+    }
+    function activateConfirm() {
+        if (deleteConfirmYes) confirmDelete()
+        else cancelDelete()
+    }
+
+    Keys.onEscapePressed: {
+        if (confirmDeletePath !== "") { cancelDelete(); return }
+        if (shellRoot.wallpaperDownloadMode) shellRoot.closeWallpaperDownload()
+        else shellRoot.closeWallpaperPicker()
+    }
+    Keys.onTabPressed: {
+        if (confirmDeletePath !== "") { deleteConfirmYes = !deleteConfirmYes; return }
+        if (shellRoot.wallpaperDownloadMode) shellRoot.closeWallpaperDownload()
+        else shellRoot.openWallpaperDownload()
+    }
+    Keys.onLeftPressed: {
+        if (confirmDeletePath !== "") { deleteConfirmYes = false; return }
+        if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperIndex - 1)
+    }
+    Keys.onRightPressed: {
+        if (confirmDeletePath !== "") { deleteConfirmYes = true; return }
+        if (!shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + 1)
+    }
+    Keys.onUpPressed: { if (confirmDeletePath === "" && !shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperIndex - 3) }
+    Keys.onDownPressed: { if (confirmDeletePath === "" && !shellRoot.wallpaperDownloadMode) shellRoot.wallpaperIndex = Math.min(shellRoot.wallpaperFiles.length - 1, shellRoot.wallpaperIndex + 3) }
+    Keys.onReturnPressed: {
+        if (confirmDeletePath !== "") { activateConfirm(); return }
+        if (!shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length > 0) shellRoot.setWallpaper(shellRoot.wallpaperFiles[Math.max(0, Math.min(shellRoot.wallpaperIndex, shellRoot.wallpaperFiles.length - 1))])
+    }
+    Keys.onSpacePressed: if (confirmDeletePath !== "") activateConfirm()
+    Keys.onPressed: (event) => {
+        if (confirmDeletePath !== "") {
+            if (event.key === Qt.Key_Y) { confirmDelete(); event.accepted = true }
+            else if (event.key === Qt.Key_N) { cancelDelete(); event.accepted = true }
+            return
+        }
+        if (!shellRoot.wallpaperDownloadMode && (event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D && shellRoot.wallpaperFiles.length > 0) {
+            var p = shellRoot.wallpaperFiles[Math.max(0, Math.min(shellRoot.wallpaperIndex, shellRoot.wallpaperFiles.length - 1))]
+            requestDelete(p)
+            event.accepted = true
+        }
+    }
+    onVisibleChanged: {
+        if (visible) { forceActiveFocus(); pickerShowTimer.restart(); shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperFiles.indexOf(shellRoot.wallpaperPath)) }
+        else { pickerShown = false; pickerShowTimer.stop(); confirmDeletePath = ""; deleteConfirmYes = false }
+    }
+    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Timer { id: pickerShowTimer; interval: 150; repeat: false; onTriggered: pickerRoot.pickerShown = true }
+
+    ColumnLayout {
+        id: pickerCol
+        anchors.fill: parent
+        anchors.margins: 14
+        spacing: 10
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -311,4 +365,75 @@ ColumnLayout {
                     Layout.alignment: Qt.AlignHCenter
                 }
             }
+    Rectangle {
+        id: deleteOverlay
+        anchors.fill: parent
+        z: 50
+        radius: 20
+        color: "#b0101014"
+        visible: pickerRoot.confirmDeletePath !== ""
+        opacity: visible ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+        MouseArea { anchors.fill: parent; onClicked: pickerRoot.cancelDelete() }
 
+        Rectangle {
+            id: deleteConfirmDialog
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 40, 380)
+            height: deleteDialogCol.implicitHeight + 28
+            radius: 14
+            color: "#1c1c22"
+            border.width: 1
+            border.color: "#3a3a42"
+            MouseArea { anchors.fill: parent }
+            ColumnLayout {
+                id: deleteDialogCol
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 10
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text { text: "󰆴"; color: "#f38ba8"; font.pixelSize: 16; font.family: "JetBrainsMono Nerd Font" }
+                    Text { Layout.fillWidth: true; text: "Delete wallpaper?"; color: "#f5f5f7"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: pickerRoot.confirmDeletePath.split("/").pop()
+                    color: "#a0a0a8"
+                    font.pixelSize: 11
+                    font.family: "JetBrainsMono Nerd Font"
+                    elide: Text.ElideMiddle
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "This removes the file from disk."
+                    color: "#7a7a82"
+                    font.pixelSize: 10
+                    font.family: "JetBrainsMono Nerd Font"
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Item { Layout.fillWidth: true }
+                    Rectangle {
+                        width: 82; height: 30; radius: 9
+                        color: !pickerRoot.deleteConfirmYes ? "#2a3430" : (cancelMa.containsMouse ? "#24242a" : "#1d1d22")
+                        border.width: 1
+                        border.color: !pickerRoot.deleteConfirmYes ? shellRoot.accentColor : "#3a3a42"
+                        Text { anchors.centerIn: parent; text: "Cancel"; color: "#e6e6ea"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
+                        MouseArea { id: cancelMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pickerRoot.cancelDelete() }
+                    }
+                    Rectangle {
+                        width: 82; height: 30; radius: 9
+                        color: pickerRoot.deleteConfirmYes ? "#3a1f26" : (deleteMa.containsMouse ? "#2a1a20" : "#1d1d22")
+                        border.width: 1
+                        border.color: pickerRoot.deleteConfirmYes ? "#f38ba8" : "#4a2a32"
+                        Text { anchors.centerIn: parent; text: "Delete"; color: "#f38ba8"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+                        MouseArea { id: deleteMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pickerRoot.confirmDelete() }
+                    }
+                }
+            }
+        }
+    }
+}
