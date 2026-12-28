@@ -764,7 +764,10 @@ ShellRoot {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (!workspaceListProc.running) workspaceListProc.running = true
+        onTriggered: {
+            if (!workspaceListProc.running) workspaceListProc.running = true
+            if (!currentWorkspaceProc.running) currentWorkspaceProc.running = true
+        }
     }
 
     Process {
@@ -1440,7 +1443,7 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height + 4
+                y: statusRow.y + statusRow.height
                 spacing: 4
                 visible: root.workspaces.length > 0
                 Repeater {
