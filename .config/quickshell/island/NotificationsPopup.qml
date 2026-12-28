@@ -19,22 +19,22 @@ PanelWindow {
     mask: Region { item: notifCol }
 
     Flickable {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        contentHeight: notifCol.childrenRect ? notifCol.childrenRect.height : notifCol.implicitHeight
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(height, notifCol.implicitHeight)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
         Column {
             id: notifCol
-            width: 348
+            width: parent.width
             spacing: 8
 
             Repeater {
                 model: shellRoot.notifications
                 delegate: Rectangle {
                     required property var modelData
-                    width: 348
+                    width: notifCol.width
                     radius: 16
                     color: shellRoot.cSurfaceRaised
                     border.color: shellRoot.cBorder
