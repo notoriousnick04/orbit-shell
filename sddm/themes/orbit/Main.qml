@@ -1099,7 +1099,7 @@ Item {
         id: pill
         property string glyph
         property string label
-        property color highlight: "#a6e3a1"
+        property color highlight
         signal activated()
 
         width: pillRow.implicitWidth + 40

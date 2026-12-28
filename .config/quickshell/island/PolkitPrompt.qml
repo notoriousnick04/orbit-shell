@@ -4,7 +4,7 @@ Column {
     id: polkitCol
     required property var shellRoot
     anchors.fill: parent
-    anchors.margins: 16
+    anchors.margins: shellRoot.panelMarginWide
     spacing: 10
     visible: shellRoot.polkitOpen
     opacity: polkitShown ? 1 : 0
@@ -99,7 +99,7 @@ Column {
                     color: shellRoot.cText
                     focus: shellRoot.polkitOpen
                     selectionColor: shellRoot.cAccent
-                    selectedTextColor: "#16161c"
+                    selectedTextColor: shellRoot.cOnAccent
                     font.pixelSize: 12
                     font.family: "JetBrainsMono Nerd Font"
                     clip: true
@@ -164,7 +164,7 @@ Column {
                 id: authPolkitText
                 anchors.centerIn: parent
                 text: "Authenticate"
-                color: "#15151b"
+                color: shellRoot.cOnAccentLabel
                 font.pixelSize: 11
                 font.family: "JetBrainsMono Nerd Font"
                 font.weight: Font.Bold

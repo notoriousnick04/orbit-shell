@@ -7,7 +7,7 @@ ColumnLayout {
     required property var shellRoot
     function focusInput() { searchInput.forceActiveFocus() }
     anchors.fill: parent
-    anchors.margins: 14
+    anchors.margins: shellRoot.panelMargin
     spacing: 10
     visible: shellRoot.launcherOpen
     opacity: launcherShown ? 1 : 0
@@ -48,7 +48,7 @@ ColumnLayout {
                 text: shellRoot.searchText
                 color: shellRoot.cText
                 selectionColor: shellRoot.cAccent
-                selectedTextColor: "#16161c"
+                selectedTextColor: shellRoot.cOnAccent
                 font.pixelSize: 14
                 font.family: "JetBrainsMono Nerd Font"
                 focus: shellRoot.launcherOpen
@@ -92,10 +92,10 @@ ColumnLayout {
     ListView {
         id: appList
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 328)
-        implicitHeight: Math.min(contentHeight, 328)
+        Layout.preferredHeight: Math.min(contentHeight, shellRoot.launcherListMaxHeight)
+        implicitHeight: Math.min(contentHeight, shellRoot.launcherListMaxHeight)
         clip: true
-        spacing: 3
+        spacing: shellRoot.launcherRowSpacing
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         model: shellRoot.appResults
@@ -108,7 +108,7 @@ ColumnLayout {
             required property var modelData
             required property int index
             width: appList.width
-            height: 40
+            height: shellRoot.launcherRowHeight
             radius: 12
             color: index === shellRoot.selectedIndex ? shellRoot.cAccentSoft
                  : (rowHover.containsMouse ? shellRoot.cHover : "transparent")

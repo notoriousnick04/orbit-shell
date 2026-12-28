@@ -85,7 +85,7 @@ Item {
     ColumnLayout {
         id: pickerCol
         anchors.fill: parent
-        anchors.margins: 14
+        anchors.margins: shellRoot.panelMargin
         spacing: 10
 
         RowLayout {
@@ -179,7 +179,7 @@ Item {
                     verticalAlignment: TextInput.AlignVCenter
                     color: shellRoot.cText
                     selectionColor: shellRoot.cAccent
-                    selectedTextColor: "#16161c"
+                    selectedTextColor: shellRoot.cOnAccent
                     font.pixelSize: 12
                     font.family: "JetBrainsMono Nerd Font"
                     clip: true
@@ -216,7 +216,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     text: shellRoot.wallhavenLoading ? "…" : "Search"
-                    color: "#15151b"
+                    color: shellRoot.cOnAccentLabel
                     font.pixelSize: 11
                     font.family: "JetBrainsMono Nerd Font"
                     font.weight: Font.Bold
@@ -245,10 +245,10 @@ Item {
             Layout.fillWidth: true
             visible: shellRoot.wallpaperDownloadMode && shellRoot.wallhavenResults.length > 0
             enabled: visible
-            Layout.preferredHeight: visible ? Math.min(contentHeight, 320) : 0
-            implicitHeight: visible ? Math.min(contentHeight, 320) : 0
-            cellWidth: Math.floor(width / 3)
-            cellHeight: 150
+            Layout.preferredHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            implicitHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            cellWidth: Math.floor(width / shellRoot.wallpaperGridColumns)
+            cellHeight: shellRoot.wallpaperGridCellHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: shellRoot.wallhavenResults
@@ -315,8 +315,8 @@ Item {
                             anchors.bottom: parent.bottom
                             height: 46
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#0008080c" }
-                                GradientStop { position: 1.0; color: "#d908080c" }
+                                GradientStop { position: 0.0; color: shellRoot.cScrimClear }
+                                GradientStop { position: 1.0; color: shellRoot.cScrimFade }
                             }
                         }
 
@@ -341,7 +341,7 @@ Item {
                         width: setLabel.implicitWidth + 18
                         height: 24
                         radius: 8
-                        color: whSetMa.containsMouse ? shellRoot.cAccent : "#d9101016"
+                        color: whSetMa.containsMouse ? shellRoot.cAccent : shellRoot.cScrimStrong
                         border.width: 1
                         border.color: whSetMa.containsMouse ? shellRoot.cAccent : shellRoot.cBorderStrong
                         z: 5
@@ -349,7 +349,7 @@ Item {
                             id: setLabel
                             anchors.centerIn: parent
                             text: "󰸉 Set"
-                            color: whSetMa.containsMouse ? "#15151b" : shellRoot.cText
+                            color: whSetMa.containsMouse ? shellRoot.cOnAccentLabel : shellRoot.cText
                             font.pixelSize: 10
                             font.family: "JetBrainsMono Nerd Font"
                             font.weight: Font.DemiBold
@@ -417,10 +417,10 @@ Item {
             Layout.fillWidth: true
             visible: !shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length > 0
             enabled: visible
-            Layout.preferredHeight: visible ? Math.min(contentHeight, 320) : 0
-            implicitHeight: visible ? Math.min(contentHeight, 320) : 0
-            cellWidth: Math.floor(width / 3)
-            cellHeight: 150
+            Layout.preferredHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            implicitHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            cellWidth: Math.floor(width / shellRoot.wallpaperGridColumns)
+            cellHeight: shellRoot.wallpaperGridCellHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: shellRoot.wallpaperFiles
@@ -507,8 +507,8 @@ Item {
                             anchors.bottom: parent.bottom
                             height: 46
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#0008080c" }
-                                GradientStop { position: 1.0; color: "#d908080c" }
+                                GradientStop { position: 0.0; color: shellRoot.cScrimClear }
+                                GradientStop { position: 1.0; color: shellRoot.cScrimFade }
                             }
                         }
 
@@ -538,7 +538,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "󰄬"
-                            color: "#15151b"
+                            color: shellRoot.cOnAccentLabel
                             font.pixelSize: 11
                             font.family: "JetBrainsMono Nerd Font"
                             font.weight: Font.Bold
@@ -553,14 +553,14 @@ Item {
                         width: 26
                         height: 26
                         radius: 9
-                        color: trashMa.containsMouse ? "#f2f38ba8" : "#d9101016"
+                        color: trashMa.containsMouse ? shellRoot.cDangerBright : shellRoot.cScrimStrong
                         border.width: 1
                         border.color: trashMa.containsMouse ? shellRoot.cDanger : shellRoot.cBorderStrong
                         z: 5
                         Text {
                             anchors.centerIn: parent
                             text: "󰆴"
-                            color: trashMa.containsMouse ? "#2a1018" : shellRoot.cTextDim
+                            color: trashMa.containsMouse ? shellRoot.cDangerInkHover : shellRoot.cTextDim
                             font.pixelSize: 12
                             font.family: "JetBrainsMono Nerd Font"
                         }
@@ -635,8 +635,8 @@ Item {
         id: deleteOverlay
         anchors.fill: parent
         z: 50
-        radius: 24
-        color: "#b808080c"
+        radius: shellRoot.pillRadiusExpanded
+        color: shellRoot.cScrimOverlay
         visible: pickerRoot.confirmDeletePath !== ""
         opacity: visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -675,7 +675,7 @@ Item {
                         width: 28
                         height: 28
                         radius: 9
-                        color: "#26f38ba8"
+                        color: shellRoot.cDangerSoft
                         border.width: 1
                         border.color: shellRoot.cDanger
                         Text {
@@ -741,13 +741,13 @@ Item {
                         width: 86
                         height: 32
                         radius: 10
-                        color: pickerRoot.deleteConfirmYes ? shellRoot.cDanger : (deleteMa.containsMouse ? "#33f38ba8" : "#1af38ba8")
+                        color: pickerRoot.deleteConfirmYes ? shellRoot.cDanger : (deleteMa.containsMouse ? shellRoot.cDangerHover : shellRoot.cDangerFaint)
                         border.width: 1
-                        border.color: pickerRoot.deleteConfirmYes ? shellRoot.cDanger : "#66f38ba8"
+                        border.color: pickerRoot.deleteConfirmYes ? shellRoot.cDanger : shellRoot.cDangerLine
                         Text {
                             anchors.centerIn: parent
                             text: "Delete"
-                            color: pickerRoot.deleteConfirmYes ? "#241016" : shellRoot.cDanger
+                            color: pickerRoot.deleteConfirmYes ? shellRoot.cDangerInk : shellRoot.cDanger
                             font.pixelSize: 11
                             font.family: "JetBrainsMono Nerd Font"
                             font.weight: Font.Bold

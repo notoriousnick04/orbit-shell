@@ -163,7 +163,6 @@ ShellRoot {
     property var fileManagerOptions: []
     property int defaultsIndex: 0
     property int accentIndex: 0
-    property string customAccent: "#a6e3a1"
     property var accentOptions: [
         { label: "Green", value: "#a6e3a1" },
         { label: "Mauve", value: "#cba6f7" },
@@ -175,6 +174,7 @@ ShellRoot {
         { label: "Teal", value: "#94e0e4" },
         { label: "Lavender", value: "#b4befe" }
     ]
+    property string customAccent: accentOptions[0].value
     property var settingsSections: ["network", "bluetooth", "appearance", "defaults", "system"]
 
     property string polkitPassword: ""
@@ -253,23 +253,90 @@ ShellRoot {
 
     // Shared surface tokens (ported from the Orbit SDDM theme). Every island
     // panel reads these so an accent change repaints the whole shell.
+    readonly property string cBorderHex: "#2e2e39"
+    readonly property string cTextInactiveHex: "#8a8a90"
     readonly property color cAccent: accentColor
     readonly property color cSurface: "#e614141a"
     readonly property color cSurfaceRaised: "#f51c1c25"
     readonly property color cSurfaceInset: "#d90e0e13"
     readonly property color cHover: "#2a2a34"
-    readonly property color cBorder: "#2e2e39"
+    readonly property color cBorder: cBorderHex
     readonly property color cBorderStrong: "#444450"
     readonly property color cText: "#f2f2f6"
     readonly property color cTextDim: "#b9b9c5"
     readonly property color cTextMuted: "#8d8d99"
     readonly property color cTextFaint: "#666672"
+    readonly property color cTextInactive: cTextInactiveHex
+    readonly property color cOnAccent: "#16161c"
+    readonly property color cOnAccentLabel: "#15151b"
+    readonly property color cInk: "#14141a"
+    readonly property color cWell: "#050508"
+    readonly property color cToggleKnob: "#111116"
+    readonly property color cToggleKnobSystem: "#111114"
+    readonly property color cWallpaperBase: "#111116"
     readonly property color cDanger: "#f38ba8"
     readonly property color cWarn: "#f9e2af"
     readonly property color cSuccess: "#a6e3a1"
+    readonly property color cDangerSoft: Qt.rgba(cDanger.r, cDanger.g, cDanger.b, 0.15)
+    readonly property color cDangerFaint: Qt.rgba(cDanger.r, cDanger.g, cDanger.b, 0.10)
+    readonly property color cDangerHover: Qt.rgba(cDanger.r, cDanger.g, cDanger.b, 0.20)
+    readonly property color cDangerLine: Qt.rgba(cDanger.r, cDanger.g, cDanger.b, 0.40)
+    readonly property color cDangerBright: Qt.rgba(cDanger.r, cDanger.g, cDanger.b, 0.95)
+    readonly property color cDangerInk: "#241016"
+    readonly property color cDangerInkHover: "#2a1018"
+    readonly property color cScrimClear: "#0008080c"
+    readonly property color cScrimFade: "#d908080c"
+    readonly property color cScrimOverlay: "#b808080c"
+    readonly property color cScrimStrong: "#d9101016"
     readonly property color cAccentSoft: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.15)
     readonly property color cAccentLine: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.42)
     readonly property color cAccentGlow: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.24)
+
+    // Shared geometry tokens: pill, mask and panels derive from these.
+    readonly property int panelMargin: 14
+    readonly property int panelMarginWide: 16
+    readonly property int pillRadiusExpanded: 24
+    readonly property int pillOsdWidth: 300
+    readonly property int pillOsdHeight: 40
+    readonly property int pillCompactIdleWidth: 132
+    readonly property int pillCompactIdleChargingWidth: 156
+    readonly property int pillCompactPlayingWidth: 236
+    readonly property int pillCompactPlayingChargingWidth: 250
+    readonly property int pillCompactIdleHeight: 35
+    readonly property int pillCompactPlayingHeight: 40
+    readonly property int pillExpandedIdleWidth: 340
+    readonly property int pillExpandedMediaWidth: 520
+    readonly property int pillExpandedMinHeight: 52
+    readonly property int pillExpandedVerticalPadding: 24
+    readonly property int pillLauncherWidth: 520
+    readonly property int pillWallpaperWidth: 680
+    readonly property int pillSettingsWidth: 760
+    readonly property int settingsListRowHeight: 38
+    readonly property int settingsListRowSpacing: 4
+    readonly property int settingsListMaxRows: 5
+    readonly property int pillPolkitWidth: 420
+    readonly property int pillKeybindsWidth: 560
+    readonly property int launcherVisibleRows: 7
+    readonly property int launcherRowHeight: 40
+    readonly property int launcherRowSpacing: 3
+    readonly property int launcherListMaxHeight: launcherVisibleRows * launcherRowHeight + (launcherVisibleRows - 1) * launcherRowSpacing
+    readonly property int wallpaperGridColumns: 3
+    readonly property int wallpaperGridRows: 2
+    readonly property int wallpaperGridCellHeight: 150
+    readonly property int wallpaperGridMaxHeight: wallpaperGridRows * wallpaperGridCellHeight
+    readonly property int keybindsVisibleRows: 9
+    readonly property int keybindsRowHeight: 32
+    readonly property int keybindsRowSpacing: 5
+    readonly property int keybindsHeaderHeight: 28
+    readonly property int keybindsPanelSpacing: 10
+    readonly property int keybindsListHeight: keybindsVisibleRows * keybindsRowHeight + (keybindsVisibleRows - 1) * keybindsRowSpacing
+    readonly property int pillKeybindsHeight: 2 * panelMarginWide + keybindsHeaderHeight + 2 * keybindsPanelSpacing + 1 + keybindsListHeight
+    readonly property int powerActionCount: 4
+    readonly property int powerActionWidth: 90
+    readonly property int powerActionHeight: 70
+    readonly property int powerActionSpacing: 12
+    readonly property int powerPanelSpacing: 12
+    readonly property int pillPowerWidth: 2 * panelMarginWide + powerActionCount * powerActionWidth + (powerActionCount - 1) * powerActionSpacing
 
     onAccentIndexChanged: applyAccent()
     onCustomAccentChanged: if (accentIndex === accentCustomIndex) applyAccent()
@@ -1240,17 +1307,7 @@ ShellRoot {
         mask: root.panelWindowMode ? null : pillMask
         WlrLayershell.keyboardFocus: root.panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-        Region { id: pillMask; item: hoverMaskRect }
-
-        // Stable mask area for hover state (avoids mask/hover flicker during animation)
-        Item {
-            id: hoverMaskRect
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            width: root.osdMode ? 300 : (root.hoverExpanded ? (root.mediaActive ? 600 : 560) : (root.mediaPlaying ? (root.batteryCharging ? 270 : 256) : (root.batteryCharging ? 176 : 150)))
-            height: root.osdMode ? 48 : (root.hoverExpanded ? (root.mediaActive ? 280 : 180) : 48)
-            visible: false
-        }
+        Region { id: pillMask; item: pill; radius: Math.round(pill.radius) }
 
         MouseArea {
             anchors.fill: parent
@@ -1295,7 +1352,7 @@ ShellRoot {
             id: pill
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            radius: ((root.panelOpen || root.hoverExpanded) && !root.osdMode) ? 24 : height / 2
+            radius: ((root.panelOpen || root.hoverExpanded) && !root.osdMode) ? root.pillRadiusExpanded : height / 2
             color: root.cSurface
             border.color: root.osdMode ? root.cAccent : (root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong))
             border.width: root.osdMode ? 1 : (root.mediaPlaying ? 2 : 1)
@@ -1328,8 +1385,25 @@ ShellRoot {
                 }
             }
 
-            implicitHeight: root.osdMode ? 40 : (root.settingsOpen ? 420 : (root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 28) : (root.launcherOpen ? (launcherPanel.implicitHeight + 28) : (root.polkitOpen ? 190 : (root.keybindsOpen ? 409 : (root.powerOpen ? 146 : (root.hoverExpanded ? Math.max(52, expandedCol.implicitHeight + 24) : (root.mediaPlaying ? 40 : 35))))))))
-            implicitWidth: root.osdMode ? 300 : (root.settingsOpen ? 760 : (root.wallpaperPickerOpen ? 680 : (root.launcherOpen ? 520 : (root.polkitOpen ? 420 : (root.keybindsOpen ? 560 : (root.powerOpen ? 420 : (root.hoverExpanded ? (root.mediaActive ? 520 : 340) : (root.mediaPlaying ? (root.batteryCharging ? 250 : 236) : (root.batteryCharging ? 156 : 132)))))))))
+            implicitWidth: root.osdMode ? root.pillOsdWidth
+                : root.settingsOpen ? root.pillSettingsWidth
+                : root.wallpaperPickerOpen ? root.pillWallpaperWidth
+                : root.launcherOpen ? root.pillLauncherWidth
+                : root.polkitOpen ? root.pillPolkitWidth
+                : root.keybindsOpen ? root.pillKeybindsWidth
+                : root.powerOpen ? root.pillPowerWidth
+                : root.hoverExpanded ? (root.mediaActive ? root.pillExpandedMediaWidth : root.pillExpandedIdleWidth)
+                : root.mediaPlaying ? (root.batteryCharging ? root.pillCompactPlayingChargingWidth : root.pillCompactPlayingWidth)
+                : (root.batteryCharging ? root.pillCompactIdleChargingWidth : root.pillCompactIdleWidth)
+            implicitHeight: root.osdMode ? root.pillOsdHeight
+                : root.settingsOpen ? settingsPanel.desiredHeight
+                : root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 2 * root.panelMargin)
+                : root.launcherOpen ? (launcherPanel.implicitHeight + 2 * root.panelMargin)
+                : root.polkitOpen ? (polkitPanel.implicitHeight + 2 * root.panelMarginWide)
+                : root.keybindsOpen ? root.pillKeybindsHeight
+                : root.powerOpen ? (powerPanel.implicitHeight + 2 * root.panelMarginWide)
+                : root.hoverExpanded ? Math.max(root.pillExpandedMinHeight, expandedCol.implicitHeight + root.pillExpandedVerticalPadding)
+                : (root.mediaPlaying ? root.pillCompactPlayingHeight : root.pillCompactIdleHeight)
 
             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
             Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
@@ -1412,7 +1486,7 @@ ShellRoot {
                                             var ctx = getContext("2d"); ctx.reset();
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             var pct = Math.max(0, Math.min(100, detailsRow.batteryPercent)) / 100;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = detailsRow.batteryColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
@@ -1430,7 +1504,7 @@ ShellRoot {
                                 id: volumeRow
                                 property bool shown: false
                                 property int volumePercent: parseInt(root.volumeText) || 0
-                                property string volumeColor: root.volumeMuted ? "#8a8a90" : root.accentColor
+                                property string volumeColor: root.volumeMuted ? root.cTextInactiveHex : root.accentColor
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen) ? 1 : 0
                                 spacing: 6
@@ -1450,7 +1524,7 @@ ShellRoot {
                                             var ctx = getContext("2d"); ctx.reset();
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             var pct = Math.max(0, Math.min(150, volumeRow.volumePercent)) / 150;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = volumeRow.volumeColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
@@ -1487,7 +1561,7 @@ ShellRoot {
                                             var ctx = getContext("2d"); ctx.reset();
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             var pct = Math.max(0, Math.min(100, root.brightnessValue)) / 100;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = brightnessRow.brightnessColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
@@ -1505,7 +1579,7 @@ ShellRoot {
                                 property bool shown: false
                                 property bool connected: root.wifiEnabled && root.wifiSsid !== "Not connected" && root.wifiSsid !== "Wi-Fi off"
                                 property string wifiIcon: !root.wifiEnabled ? "󰤭" : (connected ? "󰖩" : "󰤯")
-                                property string wifiColor: connected ? accentColor : "#8a8a90"
+                                property string wifiColor: connected ? accentColor : root.cTextInactiveHex
                                 visible: opacity > 0.01
                                 opacity: (shown && root.hoverExpanded && !root.panelOpen) ? 1 : 0
                                 spacing: 6
@@ -1525,7 +1599,7 @@ ShellRoot {
                                             var ctx = getContext("2d"); ctx.reset();
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = "#2e2e39"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
+                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
                                             ctx.strokeStyle = wifiRow.wifiColor; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI * 1.5, false); ctx.stroke();
                                         }
                                         Component.onCompleted: requestPaint()
@@ -1699,14 +1773,14 @@ ShellRoot {
                                     Rectangle {
                                         anchors.centerIn: parent
                                         width: 12; height: 12; radius: 6
-                                        color: "#14141a"
+                                        color: root.cInk
                                         border.width: 1
                                         border.color: root.cAccentLine
                                     }
                                     Rectangle {
                                         anchors.centerIn: parent
                                         width: 4; height: 4; radius: 2
-                                        color: "#050508"
+                                        color: root.cWell
                                     }
                                 }
 
@@ -1875,7 +1949,7 @@ ShellRoot {
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: root.mediaPlaying ? "󰏤" : "󰐊"
-                                                    color: "#14141a"
+                                                    color: root.cInk
                                                     font.pixelSize: 21
                                                     font.family: "JetBrainsMono Nerd Font"
                                                 }
@@ -2228,6 +2302,7 @@ ShellRoot {
             }
 
             PowerMenu {
+                id: powerPanel
                 shellRoot: root
             }
 
@@ -2236,10 +2311,12 @@ ShellRoot {
             }
 
             PolkitPrompt {
+                id: polkitPanel
                 shellRoot: root
             }
 
             SettingsPanel {
+                id: settingsPanel
                 shellRoot: root
             }
         }
@@ -2249,6 +2326,7 @@ ShellRoot {
 
 
     Wallpaper {
+        shellRoot: root
         wallpaperPath: root.wallpaperPath
     }
 

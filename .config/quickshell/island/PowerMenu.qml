@@ -5,8 +5,8 @@ Column {
     id: powerCol
     required property var shellRoot
     anchors.fill: parent
-    anchors.margins: 16
-    spacing: 12
+    anchors.margins: shellRoot.panelMarginWide
+    spacing: shellRoot.powerPanelSpacing
     visible: shellRoot.powerOpen
     opacity: powerShown ? 1 : 0
     property bool powerShown: false
@@ -76,14 +76,14 @@ Column {
 
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 12
+        spacing: shellRoot.powerActionSpacing
         Repeater {
             model: powerCol.actions
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                width: 90
-                height: 70
+                width: shellRoot.powerActionWidth
+                height: shellRoot.powerActionHeight
                 radius: 16
                 color: powerCol.powerIndex === index ? shellRoot.cAccentSoft
                      : (powerMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)

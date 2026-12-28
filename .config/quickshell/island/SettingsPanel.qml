@@ -5,11 +5,17 @@ RowLayout {
     id: settingsCol
     required property var shellRoot
     anchors.fill: parent
-    anchors.margins: 16
+    anchors.margins: shellRoot.panelMarginWide
     spacing: 14
     visible: shellRoot.settingsOpen
     opacity: settingsShown ? 1 : 0
     property bool settingsShown: false
+    readonly property int desiredHeight: 2 * shellRoot.panelMarginWide + Math.max(settingsSidebar.implicitHeight, settingsContent.implicitHeight)
+    function snappedListHeight(count) {
+        var rows = Math.max(0, Math.min(count, shellRoot.settingsListMaxRows))
+        if (rows === 0) return 0
+        return rows * shellRoot.settingsListRowHeight + (rows - 1) * shellRoot.settingsListRowSpacing
+    }
     focus: shellRoot.settingsOpen && !(shellRoot.settingsSection === "network" && shellRoot.wifiPasswordSsid !== "")
     Keys.onEscapePressed: {
         if (shellRoot.settingsFocus === "content") shellRoot.settingsFocus = "sidebar"
@@ -103,6 +109,7 @@ RowLayout {
 
     // Sidebar
     ColumnLayout {
+        id: settingsSidebar
         Layout.preferredWidth: 170
         Layout.fillHeight: true
         spacing: 6
@@ -224,6 +231,7 @@ RowLayout {
 
     // Content
     ColumnLayout {
+        id: settingsContent
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 520
@@ -282,7 +290,7 @@ RowLayout {
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Rectangle {
                             width: 16; height: 16; radius: 8
-                            color: shellRoot.wifiEnabled ? "#111116" : shellRoot.cTextDim
+                            color: shellRoot.wifiEnabled ? shellRoot.cToggleKnob : shellRoot.cTextDim
                             anchors.verticalCenter: parent.verticalCenter
                             x: shellRoot.wifiEnabled ? parent.width - width - 3 : 3
                             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -340,7 +348,7 @@ RowLayout {
                         text: shellRoot.wifiPassword
                         color: shellRoot.cText
                         selectionColor: shellRoot.cAccent
-                        selectedTextColor: "#16161c"
+                        selectedTextColor: shellRoot.cOnAccent
                         font.pixelSize: 12
                         font.family: "JetBrainsMono Nerd Font"
                         echoMode: TextInput.Password
@@ -361,7 +369,7 @@ RowLayout {
                         color: shellRoot.cAccent
                         implicitWidth: 68
                         implicitHeight: 28
-                        Text { anchors.centerIn: parent; text: "Connect"; color: "#15151b"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; font.weight: Font.Bold }
+                        Text { anchors.centerIn: parent; text: "Connect"; color: shellRoot.cOnAccentLabel; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; font.weight: Font.Bold }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
@@ -379,10 +387,11 @@ RowLayout {
             ListView {
                 id: wifiList
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredHeight: 180
+                Layout.fillHeight: false
+                Layout.preferredHeight: settingsCol.snappedListHeight(shellRoot.wifiNetworks.length)
+                implicitHeight: settingsCol.snappedListHeight(shellRoot.wifiNetworks.length)
                 clip: true
-                spacing: 4
+                spacing: shellRoot.settingsListRowSpacing
                 boundsBehavior: Flickable.StopAtBounds
                 model: shellRoot.wifiNetworks
                 currentIndex: shellRoot.settingsNetIndex
@@ -393,7 +402,7 @@ RowLayout {
                     required property var modelData
                     required property int index
                     width: wifiList.width
-                    implicitHeight: 38
+                    height: shellRoot.settingsListRowHeight
                     radius: 10
                     color: modelData.active
                         ? shellRoot.cAccentSoft
@@ -454,7 +463,7 @@ RowLayout {
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Rectangle {
                             width: 16; height: 16; radius: 8
-                            color: shellRoot.btEnabled ? "#111116" : shellRoot.cTextDim
+                            color: shellRoot.btEnabled ? shellRoot.cToggleKnob : shellRoot.cTextDim
                             anchors.verticalCenter: parent.verticalCenter
                             x: shellRoot.btEnabled ? parent.width - width - 3 : 3
                             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -474,10 +483,11 @@ RowLayout {
             ListView {
                 id: btList
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredHeight: 180
+                Layout.fillHeight: false
+                Layout.preferredHeight: settingsCol.snappedListHeight(shellRoot.btDevices.length)
+                implicitHeight: settingsCol.snappedListHeight(shellRoot.btDevices.length)
                 clip: true
-                spacing: 4
+                spacing: shellRoot.settingsListRowSpacing
                 boundsBehavior: Flickable.StopAtBounds
                 model: shellRoot.btDevices
                 currentIndex: shellRoot.settingsBtIndex
@@ -488,7 +498,7 @@ RowLayout {
                     required property var modelData
                     required property int index
                     width: btList.width
-                    implicitHeight: 38
+                    height: shellRoot.settingsListRowHeight
                     radius: 10
                     color: shellRoot.settingsBtIndex === index ? shellRoot.cSurfaceRaised : (btDevArea.containsMouse ? shellRoot.cHover : "transparent")
                     border.width: shellRoot.settingsBtIndex === index ? 1 : 0
@@ -621,7 +631,7 @@ RowLayout {
                         font.family: "JetBrainsMono Nerd Font"
                         selectByMouse: true
                         selectionColor: shellRoot.cAccent
-                        selectedTextColor: "#16161c"
+                        selectedTextColor: shellRoot.cOnAccent
                         onTextChanged: {
                             var v = text.trim()
                             if (!/^#?[0-9a-fA-F]{6}$/.test(v)) return
@@ -741,7 +751,7 @@ RowLayout {
                             width: 18; height: 18; radius: 9
                             y: 3
                             x: shellRoot.passwordlessSudo ? parent.width - width - 3 : 3
-                            color: "#111114"
+                            color: shellRoot.cToggleKnobSystem
                             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         }
                     }

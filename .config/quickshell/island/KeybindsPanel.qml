@@ -5,8 +5,8 @@ ColumnLayout {
     id: keybindsCol
     required property var shellRoot
     anchors.fill: parent
-    anchors.margins: 16
-    spacing: 10
+    anchors.margins: shellRoot.panelMarginWide
+    spacing: shellRoot.keybindsPanelSpacing
     visible: shellRoot.keybindsOpen
     opacity: keybindsShown ? 1 : 0
     property bool keybindsShown: false
@@ -21,6 +21,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        Layout.preferredHeight: shellRoot.keybindsHeaderHeight
         spacing: 10
 
         Rectangle {
@@ -76,7 +77,7 @@ ColumnLayout {
         Column {
             id: kbList
             width: parent.width
-            spacing: 5
+            spacing: shellRoot.keybindsRowSpacing
 
             Repeater {
                 model: [
@@ -104,7 +105,7 @@ ColumnLayout {
                     required property var modelData
                     required property int index
                     width: kbList.width
-                    height: 32
+                    height: shellRoot.keybindsRowHeight
                     radius: 10
                     color: index % 2 === 0 ? shellRoot.cSurfaceRaised : "transparent"
 

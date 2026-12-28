@@ -4,9 +4,10 @@ import QtQuick
 
 PanelWindow {
     id: wallpaperWin
+    required property var shellRoot
     required property string wallpaperPath
     anchors { top: true; bottom: true; left: true; right: true }
-    color: "#111116"
+    color: shellRoot.cWallpaperBase
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     exclusiveZone: -1

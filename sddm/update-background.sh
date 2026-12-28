@@ -5,7 +5,8 @@
 set -euo pipefail
 umask 022
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$(readlink -f -- "$0" 2>/dev/null || printf '%s' "$0")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd)"
 if [ -d "$SCRIPT_DIR/themes/orbit" ]; then
   THEME_DIR="$SCRIPT_DIR/themes/orbit"
 elif [ -f "$SCRIPT_DIR/logo.svg" ]; then
