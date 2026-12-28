@@ -1406,7 +1406,7 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 0 : 1)
+                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 2.5 : 1)
                 height: 6
                 spacing: 4
                 visible: !root.panelOpen && Hyprland.workspaces.values.length > 0
