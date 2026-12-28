@@ -10,7 +10,7 @@ RowLayout {
     visible: shellRoot.settingsOpen
     opacity: settingsShown ? 1 : 0
     property bool settingsShown: false
-    focus: shellRoot.settingsOpen && shellRoot.wifiPasswordSsid === ""
+    focus: shellRoot.settingsOpen && !(shellRoot.settingsSection === "network" && shellRoot.wifiPasswordSsid !== "")
     Keys.onEscapePressed: {
         if (shellRoot.settingsFocus === "content") shellRoot.settingsFocus = "sidebar"
         else shellRoot.closeSettings()
@@ -32,9 +32,12 @@ RowLayout {
     }
     Keys.onUpPressed: {
         if (shellRoot.settingsFocus === "sidebar") {
+            shellRoot.wifiPasswordSsid = ""
+            shellRoot.wifiPassword = ""
             shellRoot.settingsSideIndex = Math.max(0, shellRoot.settingsSideIndex - 1)
             shellRoot.settingsSection = shellRoot.settingsSections[shellRoot.settingsSideIndex]
             shellRoot.refreshQuickSettings()
+            settingsCol.forceActiveFocus()
             return
         }
         if (shellRoot.settingsSection === "network") shellRoot.settingsNetIndex = Math.max(0, shellRoot.settingsNetIndex - 1)
@@ -44,9 +47,12 @@ RowLayout {
     }
     Keys.onDownPressed: {
         if (shellRoot.settingsFocus === "sidebar") {
+            shellRoot.wifiPasswordSsid = ""
+            shellRoot.wifiPassword = ""
             shellRoot.settingsSideIndex = Math.min(shellRoot.settingsSections.length - 1, shellRoot.settingsSideIndex + 1)
             shellRoot.settingsSection = shellRoot.settingsSections[shellRoot.settingsSideIndex]
             shellRoot.refreshQuickSettings()
+            settingsCol.forceActiveFocus()
             return
         }
         if (shellRoot.settingsSection === "network") shellRoot.settingsNetIndex = Math.min(Math.max(0, shellRoot.wifiNetworks.length - 1), shellRoot.settingsNetIndex + 1)
@@ -58,12 +64,9 @@ RowLayout {
         if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
         if (shellRoot.settingsSection === "network") {
             if (shellRoot.wifiNetworks.length > 0) {
-                var n = shellRoot.wifiNetworks[Math.max(0, Math.min(shellRoot.settingsNetIndex, shellRoot.wifiNetworks.length - 1))]
-                if (n) {
-                    if (n.active) { shellRoot.wifiPasswordSsid = ""; shellRoot.wifiPassword = "" }
-                    else if (n.security === "" || n.security === "--") { shellRoot.runCmd("nmcli dev wifi connect '" + n.ssid.replace(/'/g, "") + "'"); wifiRefreshTimer.restart(); wifiRefreshTimer2.restart() }
-                    else { shellRoot.runCmd("nmcli connection up id '" + n.ssid.replace(/'/g, "") + "' || nmcli dev wifi connect '" + n.ssid.replace(/'/g, "") + "'"); shellRoot.wifiPasswordSsid = n.ssid; shellRoot.wifiPassword = ""; wifiRefreshTimer.restart(); wifiRefreshTimer2.restart() }
-                }
+                var ni = Math.max(0, Math.min(shellRoot.settingsNetIndex, shellRoot.wifiNetworks.length - 1))
+                shellRoot.settingsNetIndex = ni
+                shellRoot.wifiActivateNetwork(shellRoot.wifiNetworks[ni])
             }
         } else if (shellRoot.settingsSection === "bluetooth") {
             if (shellRoot.btDevices.length > 0) {
@@ -80,7 +83,7 @@ RowLayout {
     }
     Keys.onSpacePressed: {
         if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
-        if (shellRoot.settingsSection === "network") { shellRoot.wifiEnabled = !shellRoot.wifiEnabled; shellRoot.runCmd("nmcli radio wifi " + (shellRoot.wifiEnabled ? "on" : "off")); wifiRefreshTimer.restart() }
+        if (shellRoot.settingsSection === "network") { shellRoot.toggleWifi() }
         else if (shellRoot.settingsSection === "bluetooth") { shellRoot.btEnabled = !shellRoot.btEnabled; shellRoot.runCmd("bluetoothctl power " + (shellRoot.btEnabled ? "on" : "off")); btRefreshTimer.restart() }
         else if (shellRoot.settingsSection === "defaults") { shellRoot.applyDefault() }
         else if (shellRoot.settingsSection === "appearance") { shellRoot.applyAccent() }
@@ -88,7 +91,12 @@ RowLayout {
     }
     onVisibleChanged: {
         if (visible) { forceActiveFocus(); settingsShowTimer.restart() }
-        else { settingsShown = false; settingsShowTimer.stop() }
+        else {
+            settingsShown = false
+            settingsShowTimer.stop()
+            shellRoot.wifiPasswordSsid = ""
+            shellRoot.wifiPassword = ""
+        }
     }
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     Timer { id: settingsShowTimer; interval: 160; repeat: false; onTriggered: settingsCol.settingsShown = true }
@@ -181,7 +189,15 @@ RowLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { shellRoot.settingsSection = modelData.id; shellRoot.settingsSideIndex = index; shellRoot.settingsFocus = "content"; shellRoot.refreshQuickSettings() }
+                    onClicked: {
+                        shellRoot.wifiPasswordSsid = ""
+                        shellRoot.wifiPassword = ""
+                        shellRoot.settingsSection = modelData.id
+                        shellRoot.settingsSideIndex = index
+                        shellRoot.settingsFocus = "content"
+                        shellRoot.refreshQuickSettings()
+                        settingsCol.forceActiveFocus()
+                    }
                 }
             }
         }
@@ -278,7 +294,7 @@ RowLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { shellRoot.wifiEnabled = !shellRoot.wifiEnabled; shellRoot.runCmd("nmcli radio wifi " + (shellRoot.wifiEnabled ? "on" : "off")); wifiRefreshTimer.restart() }
+                    onClicked: shellRoot.toggleWifi()
                 }
             }
 
@@ -299,14 +315,7 @@ RowLayout {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            shellRoot.runCmd("nmcli -t -f DEVICE,TYPE dev status | awk -F: '$2==\"wifi\"{print $1; exit}' | xargs -r nmcli device disconnect")
-                            shellRoot.wifiSsid = "Not connected"
-                            shellRoot.wifiPasswordSsid = ""
-                            shellRoot.wifiPassword = ""
-                            wifiRefreshTimer.restart()
-                            wifiRefreshTimer2.restart()
-                        }
+                        onClicked: shellRoot.wifiDisconnect()
                     }
                 }
             }
@@ -338,10 +347,14 @@ RowLayout {
                         focus: shellRoot.wifiPasswordSsid !== ""
                         onTextChanged: shellRoot.wifiPassword = text
                         Keys.onReturnPressed: {
-                            shellRoot.runCmd("nmcli dev wifi connect '" + shellRoot.wifiPasswordSsid.replace(/'/g, "") + "' password '" + shellRoot.wifiPassword.replace(/'/g, "") + "'")
-                            shellRoot.wifiPassword = ""; shellRoot.wifiPasswordSsid = ""; wifiRefreshTimer.restart(); wifiRefreshTimer2.restart()
+                            shellRoot.wifiSubmitPassword()
+                            settingsCol.forceActiveFocus()
                         }
-                        Keys.onEscapePressed: { shellRoot.wifiPassword = ""; shellRoot.wifiPasswordSsid = ""; settingsCol.forceActiveFocus() }
+                        Keys.onEscapePressed: {
+                            shellRoot.wifiPassword = ""
+                            shellRoot.wifiPasswordSsid = ""
+                            settingsCol.forceActiveFocus()
+                        }
                     }
                     Rectangle {
                         radius: 9
@@ -352,7 +365,10 @@ RowLayout {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { shellRoot.runCmd("nmcli dev wifi connect '" + shellRoot.wifiPasswordSsid.replace(/'/g, "") + "' password '" + shellRoot.wifiPassword.replace(/'/g, "") + "'"); shellRoot.wifiPassword = ""; shellRoot.wifiPasswordSsid = ""; wifiRefreshTimer.restart(); wifiRefreshTimer2.restart() }
+                            onClicked: {
+                                shellRoot.wifiSubmitPassword()
+                                settingsCol.forceActiveFocus()
+                            }
                         }
                     }
                 }
@@ -406,25 +422,7 @@ RowLayout {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: shellRoot.settingsNetIndex = index
-                        onClicked: {
-                            if (modelData.active) {
-                                shellRoot.wifiPasswordSsid = ""
-                                shellRoot.wifiPassword = ""
-                                return
-                            }
-                            if (modelData.security === "" || modelData.security === "--") {
-                                shellRoot.runCmd("nmcli dev wifi connect '" + modelData.ssid.replace(/'/g, "") + "'")
-                                shellRoot.wifiPasswordSsid = ""
-                                shellRoot.wifiPassword = ""
-                            } else {
-                                // try saved connection first; show password box for manual entry if needed
-                                shellRoot.runCmd("nmcli connection up id '" + modelData.ssid.replace(/'/g, "") + "' || nmcli dev wifi connect '" + modelData.ssid.replace(/'/g, "") + "'")
-                                shellRoot.wifiPasswordSsid = modelData.ssid
-                                shellRoot.wifiPassword = ""
-                            }
-                            wifiRefreshTimer.restart()
-                            wifiRefreshTimer2.restart()
-                        }
+                        onClicked: shellRoot.wifiActivateNetwork(modelData)
                     }
                 }
             }

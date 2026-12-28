@@ -425,12 +425,14 @@ ShellRoot {
         keybindsOpen = false
         powerOpen = false
         searchText = ""
+        wifiPasswordSsid = ""
+        wifiPassword = ""
         settingsOpen = true
         settingsFocus = "sidebar"
         settingsSideIndex = Math.max(0, settingsSections.indexOf(settingsSection))
         refreshQuickSettings()
     }
-    function closeSettings() { settingsOpen = false }
+    function closeSettings() { settingsOpen = false; wifiPasswordSsid = ""; wifiPassword = "" }
 
     function openKeybinds() {
         launcherOpen = false
@@ -531,6 +533,76 @@ ShellRoot {
     }
 
     function refreshWifi() { wifiStatusProc.running = true; wifiListProc.running = true }
+    function parseNmcliTerse(line) {
+        var out = []
+        var cur = ""
+        for (var i = 0; i < line.length; i++) {
+            var ch = line.charAt(i)
+            if (ch === "\\" && i + 1 < line.length) {
+                cur += line.charAt(i + 1)
+                i++
+            } else if (ch === ":") {
+                out.push(cur)
+                cur = ""
+            } else {
+                cur += ch
+            }
+        }
+        out.push(cur)
+        return out
+    }
+    function wifiActivateNetwork(n) {
+        if (!n) return
+        if (n.active) {
+            wifiPasswordSsid = ""
+            wifiPassword = ""
+            return
+        }
+        if (n.security === "" || n.security === "--") {
+            wifiPasswordSsid = ""
+            wifiPassword = ""
+            runCmd("nmcli dev wifi connect " + shellQuote(n.ssid))
+            wifiRefreshTimer.restart()
+            wifiRefreshTimer2.restart()
+        } else if (n.saved) {
+            wifiPasswordSsid = ""
+            wifiPassword = ""
+            runCmd("nmcli connection up id " + shellQuote(n.ssid))
+            wifiRefreshTimer.restart()
+            wifiRefreshTimer2.restart()
+        } else {
+            wifiPasswordSsid = n.ssid
+            wifiPassword = ""
+        }
+    }
+    function wifiSubmitPassword() {
+        var ssid = wifiPasswordSsid
+        var pass = wifiPassword
+        if (ssid === "") return
+        wifiPassword = ""
+        wifiPasswordSsid = ""
+        var cmd = "nmcli dev wifi connect " + shellQuote(ssid)
+        if (pass !== "") cmd += " password " + shellQuote(pass)
+        runCmd(cmd)
+        wifiRefreshTimer.restart()
+        wifiRefreshTimer2.restart()
+    }
+    function toggleWifi() {
+        wifiEnabled = !wifiEnabled
+        wifiPasswordSsid = ""
+        wifiPassword = ""
+        runCmd("nmcli radio wifi " + (wifiEnabled ? "on" : "off"))
+        wifiRefreshTimer.restart()
+        wifiRefreshTimer2.restart()
+    }
+    function wifiDisconnect() {
+        wifiPasswordSsid = ""
+        wifiPassword = ""
+        wifiSsid = "Not connected"
+        runCmd("nmcli -t -f DEVICE,TYPE dev status | awk -F: '$2==\"wifi\"{print $1; exit}' | xargs -r nmcli device disconnect")
+        wifiRefreshTimer.restart()
+        wifiRefreshTimer2.restart()
+    }
     function refreshBt() { btStatusProc.running = true; btListProc.running = true }
     function refreshBrightness() { brightnessProc.running = true }
     function refreshSound() { volumeProc.running = true }
@@ -714,6 +786,7 @@ ShellRoot {
                     if (lines[i] !== "enabled" && lines[i] !== "disabled" && lines[i] !== "---" && ssid === "" && i > 0) ssid = lines[i]
                 }
                 root.wifiEnabled = enabled
+                if (ssid !== "") ssid = root.parseNmcliTerse(ssid).join(":")
                 root.wifiSsid = ssid !== "" ? ssid : (enabled ? "Not connected" : "Wi-Fi off")
                 if (root.wifiPasswordSsid !== "" && root.wifiSsid === root.wifiPasswordSsid) {
                     root.wifiPasswordSsid = ""
@@ -764,22 +837,48 @@ ShellRoot {
 
     Process {
         id: wifiListProc
-        command: ["sh", "-c", "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | head -8"]
+        command: ["sh", "-c", "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan yes 2>/dev/null | head -30; echo '---saved---'; nmcli -t -f NAME connection show 2>/dev/null"]
         property var nets: []
+        property var savedNames: []
+        property bool afterMarker: false
         stdout: SplitParser {
             onRead: function(line) {
-                var parts = line.split(":")
-                if (parts.length >= 4) {
-                    var active = parts[0] === "*"
-                    var ssid = parts[1] || ""
-                    if (ssid === "") return
-                    wifiListProc.nets.push({ active: active, ssid: ssid, signal: parts[2] || "", security: parts.slice(3).join(":") || "open" })
+                if (line.trim() === "---saved---") {
+                    wifiListProc.afterMarker = true
+                    return
                 }
+                if (wifiListProc.afterMarker) {
+                    var name = root.parseNmcliTerse(line)[0] || ""
+                    if (name !== "" && wifiListProc.savedNames.indexOf(name) === -1) wifiListProc.savedNames.push(name)
+                    return
+                }
+                var parts = root.parseNmcliTerse(line)
+                if (parts.length < 3) return
+                var active = parts[0].trim() === "*"
+                var ssid = parts[1] || ""
+                if (ssid === "") return
+                var security = parts.length > 3 ? parts.slice(3).join(":") : ""
+                wifiListProc.nets.push({
+                    active: active,
+                    ssid: ssid,
+                    signal: parts[2] || "",
+                    security: security,
+                    saved: false
+                })
             }
         }
         onRunningChanged: {
-            if (running) nets = []
-            else root.wifiNetworks = nets.slice()
+            if (running) {
+                nets = []
+                savedNames = []
+                afterMarker = false
+            } else {
+                var completed = nets.slice()
+                for (var i = 0; i < completed.length; i++) {
+                    completed[i].saved = savedNames.indexOf(completed[i].ssid) !== -1
+                }
+                root.wifiNetworks = completed
+            }
         }
     }
 
