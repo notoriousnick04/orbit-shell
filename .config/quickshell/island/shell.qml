@@ -733,6 +733,7 @@ ShellRoot {
         id: workspaceListProc
         command: ["sh", "-c", "hyprctl workspaces 2>/dev/null | awk '/^workspace/{print $2}'"]
         property var nums: []
+        Component.onCompleted: running = true
         stdout: SplitParser {
             onRead: function(line) {
                 var v = (line || "").trim()
@@ -743,6 +744,14 @@ ShellRoot {
             if (running) nums = []
             else root.workspaces = nums.slice()
         }
+    }
+
+    Timer {
+        interval: 2000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!workspaceListProc.running) workspaceListProc.running = true
     }
 
     Process {
@@ -1396,24 +1405,27 @@ ShellRoot {
                         Timer { id: boltShowTimer; interval: 140; repeat: false; onTriggered: chargingBolt.shown = true }
                     }
 
-                    Text {
-                        id: clockLabel
-                        property bool shown: true
-                        visible: opacity > 0.01
-                        opacity: (!root.hoverExpanded && shown) ? 1 : 0
-                        text: root.clockText
-                        color: "#f5f5f7"
-                        font.pixelSize: 13
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.bold: true
-                        Layout.alignment: Qt.AlignVCenter
-                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                        function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
-                        Component.onCompleted: updateShown()
-                        Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
-                        Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
+                    Column {
+                        spacing: 2
+                        Text {
+                            id: clockLabel
+                            property bool shown: true
+                            visible: opacity > 0.01
+                            opacity: (!root.hoverExpanded && shown) ? 1 : 0
+                            text: root.clockText
+                            color: "#f5f5f7"
+                            font.pixelSize: 13
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.bold: true
+                            Layout.alignment: Qt.AlignVCenter
+                            Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                            function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
+                            Component.onCompleted: updateShown()
+                            Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
+                            Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
+                        }
+                        Text { text: "WS: " + (root.workspaces.length > 0 ? root.workspaces.join(" ") : ""); color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; visible: clockLabel.visible }
                     }
-                    Text { text: "WS: " + (root.workspaces.length > 0 ? root.workspaces.join(" ") : ""); color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
                 }
             }
             Launcher {
