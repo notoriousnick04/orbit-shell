@@ -1209,17 +1209,34 @@ ShellRoot {
             onClicked: root.closePanels()
         }
 
-        // Soft accent bloom behind the media pill.
-        Rectangle {
-            anchors.fill: pill
-            anchors.margins: -3
-            radius: pill.radius + 3
-            color: "transparent"
-            border.width: 3
-            border.color: root.cAccent
-            opacity: root.mediaPlaying ? 0.22 : 0
+        // Layered accent aura behind the media pill (concentric translucent shells).
+        Item {
+            id: mediaAura
+            anchors.centerIn: pill
+            width: pill.width
+            height: pill.height
+            opacity: root.mediaPlaying ? 1 : 0
             visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+
+            Repeater {
+                model: [
+                    { spread: 34, alpha: 0.045 },
+                    { spread: 26, alpha: 0.065 },
+                    { spread: 19, alpha: 0.095 },
+                    { spread: 13, alpha: 0.135 },
+                    { spread: 8, alpha: 0.18 }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    anchors.centerIn: parent
+                    width: mediaAura.width + modelData.spread * 2
+                    height: mediaAura.height + modelData.spread * 2
+                    radius: pill.radius + modelData.spread
+                    color: root.cAccent
+                    opacity: modelData.alpha
+                }
+            }
         }
 
         Rectangle {
