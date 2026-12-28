@@ -1573,6 +1573,7 @@ ShellRoot {
                                             Item {
                                                 id: vinylContent
                                                 anchors.fill: parent
+                                                visible: false
 
                                                 Rectangle {
                                                     anchors.fill: parent
