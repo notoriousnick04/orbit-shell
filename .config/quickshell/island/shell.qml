@@ -463,17 +463,21 @@ ShellRoot {
             "cursor " + color + "\n" +
             "active_border_color " + color + "\n" +
             "url_color " + color + "\n" +
-            "selection_background " + color + "\n"
+            "selection_background " + color + "\n" +
+            "active_tab_background " + color + "\n" +
+            "active_tab_foreground #18181d\n"
+        var ff = "/home/anatolio/.config/fastfetch/config.jsonc"
         saveAccent.running = false
         saveAccent.command = ["sh", "-c",
             "mkdir -p /home/anatolio/.config/kitty /home/anatolio/.config/quickshell && " +
             "printf '%s' " + shellQuote(conf) + " > /home/anatolio/.config/kitty/accent.conf && " +
             "printf '%s' " + shellQuote(String(accentIndex)) + " > /home/anatolio/.config/quickshell/accent.txt && " +
             "sed -i -E " +
-            "-e 's/(\"1\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' " +
-            "-e 's/(\"title\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' " +
-            "-e 's/(\"keys\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\")/\\1" + color + "\\2/' " +
-            "/home/anatolio/.config/fastfetch/config.jsonc && " +
+            "-e 's/^([[:space:]]*\"1\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1" + color + "\\2/' " +
+            "-e 's/^([[:space:]]*\"title\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1" + color + "\\2/' " +
+            "-e 's/^([[:space:]]*\"keys\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1" + color + "\\2/' " +
+            "-e 's/^([[:space:]]*\"outputColor\"[[:space:]]*:[[:space:]]*\")#[0-9a-fA-F]{6}(\"[,]?)$/\\1" + color + "\\2/' " +
+            ff + " && " +
             "pkill -USR1 -x kitty >/dev/null 2>&1 || true"]
         saveAccent.running = true
     }
@@ -767,22 +771,22 @@ ShellRoot {
 
     Process {
         id: loadAccent
+        property bool gotLine: false
         command: ["sh", "-c", "cat /home/anatolio/.config/quickshell/accent.txt 2>/dev/null"]
         stdout: SplitParser {
             onRead: function(line) {
                 var n = parseInt(line.trim(), 10)
-                if (!isNaN(n)) root.accentIndex = Math.max(0, Math.min(root.accentOptions.length - 1, n))
+                if (isNaN(n)) return
+                loadAccent.gotLine = true
+                var clamped = Math.max(0, Math.min(root.accentOptions.length - 1, n))
+                if (clamped !== root.accentIndex) root.accentIndex = clamped
+                else root.applyAccent()
             }
         }
+        onRunningChanged: {
+            if (!running && !gotLine) root.applyAccent()
+        }
         Component.onCompleted: running = true
-    }
-
-    Timer {
-        id: accentStartupTimer
-        interval: 400
-        running: true
-        repeat: false
-        onTriggered: root.applyAccent()
     }
 
 
@@ -984,7 +988,7 @@ ShellRoot {
     }
     Timer {
         id: batteryPoll
-        interval: 500
+        interval: 2000
         running: false
         repeat: true
         onTriggered: { if (root.hasBattery && root.batteryPath !== "") batteryProc.running = true }

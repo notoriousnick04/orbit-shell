@@ -24,7 +24,7 @@ RowLayout {
                 Keys.onRightPressed: {
                     if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
                     if (shellRoot.settingsSection === "defaults") { shellRoot.cycleDefault(1); return }
-                    if (shellRoot.settingsSection === "appearance") { shellRoot.accentIndex = Math.min(8, shellRoot.accentIndex + 1); return }
+                    if (shellRoot.settingsSection === "appearance") { shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length - 1, shellRoot.accentIndex + 1); return }
                 }
                 Keys.onTabPressed: {
                     if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content" }
@@ -52,7 +52,7 @@ RowLayout {
                     if (shellRoot.settingsSection === "network") shellRoot.settingsNetIndex = Math.min(Math.max(0, shellRoot.wifiNetworks.length - 1), shellRoot.settingsNetIndex + 1)
                     else if (shellRoot.settingsSection === "bluetooth") shellRoot.settingsBtIndex = Math.min(Math.max(0, shellRoot.btDevices.length - 1), shellRoot.settingsBtIndex + 1)
                     else if (shellRoot.settingsSection === "defaults") shellRoot.defaultsIndex = Math.min(1, shellRoot.defaultsIndex + 1)
-                    else if (shellRoot.settingsSection === "appearance") shellRoot.accentIndex = Math.min(8, shellRoot.accentIndex + 1)
+                    else if (shellRoot.settingsSection === "appearance") shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length - 1, shellRoot.accentIndex + 1)
                 }
                 Keys.onReturnPressed: {
                     if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
@@ -365,21 +365,46 @@ RowLayout {
                         spacing: 8
 
                         Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 38; radius: 10; color: (shellRoot.settingsFocus === "content") ? "#232a27" : "#00000000"
+                            Layout.fillWidth: true; implicitHeight: 38; radius: 10
+                            color: (shellRoot.settingsFocus === "content" || accentRowMa.containsMouse) ? "#232a27" : "#00000000"
                             border.width: 1
                             border.color: (shellRoot.settingsFocus === "content") ? shellRoot.accentColor : "transparent"
                             RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                                 Text { Layout.fillWidth: true; text: "Accent color"; color: "#d6d6db"; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
-                                Rectangle {
-                                    width: 22; height: 22; radius: 11
-                                    color: (shellRoot.accentOptions && shellRoot.accentOptions.length > shellRoot.accentIndex && shellRoot.accentOptions[shellRoot.accentIndex]) ? shellRoot.accentOptions[shellRoot.accentIndex].value : shellRoot.accentColor
-                                    border.width: 1
-                                    border.color: "#33333a"
+                                Rectangle { width: 22; height: 22; radius: 11; color: shellRoot.accentColor; border.width: 1; border.color: "#33333a" }
+                                Text { text: shellRoot.accentColor; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
+                            }
+                            MouseArea {
+                                id: accentRowMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: (mouse) => {
+                                    var n = shellRoot.accentOptions.length
+                                    if (n <= 0) return
+                                    if (mouse.button === Qt.RightButton) shellRoot.accentIndex = (shellRoot.accentIndex + n - 1) % n
+                                    else shellRoot.accentIndex = (shellRoot.accentIndex + 1) % n
                                 }
-                                Text { text: (shellRoot.accentOptions && shellRoot.accentOptions.length > shellRoot.accentIndex && shellRoot.accentOptions[shellRoot.accentIndex]) ? shellRoot.accentOptions[shellRoot.accentIndex].value : shellRoot.accentColor; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
                             }
                         }
-                        Text { text: "Theme/colors can be expanded next (dark/glass variants)."; color: "#7a7a82"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Row {
+                            spacing: 8
+                            Repeater {
+                                model: shellRoot.accentOptions
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    required property int index
+                                    width: 20; height: 20; radius: 10
+                                    color: modelData.value
+                                    border.width: shellRoot.accentIndex === index ? 2 : 1
+                                    border.color: shellRoot.accentIndex === index ? "#ffffff" : "#33333a"
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        onClicked: shellRoot.accentIndex = index
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Default Apps

@@ -21,7 +21,10 @@
   },
   "modules": [
     "title",
-    "separator",
+    {
+      "type": "separator",
+      "outputColor": "#a6e3a1"
+    },
     "os",
     "wm",
     "terminal",
