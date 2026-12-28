@@ -1413,6 +1413,7 @@ ShellRoot {
                         Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
                         Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
                     }
+                    Text { text: "WS: " + (root.workspaces.length > 0 ? root.workspaces.join(" ") : ""); color: "#66666e"; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }
                 }
             }
             Launcher {
