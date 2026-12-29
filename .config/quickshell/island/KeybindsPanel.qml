@@ -11,13 +11,14 @@ ColumnLayout {
     opacity: keybindsShown ? 1 : 0
     property bool keybindsShown: false
     focus: shellRoot.keybindsOpen
+    function focusPanel() { forceActiveFocus() }
     Keys.onEscapePressed: shellRoot.closeKeybinds()
+    Component.onCompleted: { if (visible) keybindsShown = true; focusPanel() }
     onVisibleChanged: {
-        if (visible) { forceActiveFocus(); keybindsShowTimer.restart() }
-        else { keybindsShown = false; keybindsShowTimer.stop() }
+        if (visible) focusPanel()
+        else keybindsShown = false
     }
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    Timer { id: keybindsShowTimer; interval: 150; repeat: false; onTriggered: keybindsCol.keybindsShown = true }
 
     RowLayout {
         Layout.fillWidth: true

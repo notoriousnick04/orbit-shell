@@ -12,40 +12,76 @@ PanelWindow {
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     exclusiveZone: -1
 
-    property bool showA: true
+    property bool frontA: true
     property string wallA: wallpaperPath
     property string wallB: ""
+    property string pendingPath: ""
 
+    function requestPath(path) {
+        if (path === "") return
+        var frontPath = frontA ? wallA : wallB
+        if (path === frontPath) {
+            if (frontA && wallB !== "") { wallB = ""; pendingPath = "" }
+            else if (!frontA && wallA !== "") { wallA = ""; pendingPath = "" }
+            return
+        }
+        if (frontA && wallB === path && imgB.status === Image.Ready) { activate(false); return }
+        if (!frontA && wallA === path && imgA.status === Image.Ready) { activate(true); return }
+        pendingPath = path
+        if (frontA) wallB = path
+        else wallA = path
+    }
+    function activate(isA) {
+        frontA = isA
+        pendingPath = ""
+        releaseTimer.restart()
+    }
+    Timer {
+        id: releaseTimer
+        interval: 320
+        repeat: false
+        onTriggered: {
+            if (wallpaperWin.frontA) {
+                if (wallpaperWin.pendingPath !== wallpaperWin.wallB) wallpaperWin.wallB = ""
+            } else if (wallpaperWin.pendingPath !== wallpaperWin.wallA) {
+                wallpaperWin.wallA = ""
+            }
+        }
+    }
     Connections {
         target: wallpaperWin
-        function onWallpaperPathChanged() {
-            if (wallpaperWin.wallpaperPath === "") return
-            if (wallpaperWin.showA) { wallpaperWin.wallB = wallpaperWin.wallpaperPath; wallpaperWin.showA = false }
-            else { wallpaperWin.wallA = wallpaperWin.wallpaperPath; wallpaperWin.showA = true }
-        }
+        function onWallpaperPathChanged() { wallpaperWin.requestPath(wallpaperWin.wallpaperPath) }
     }
 
     Image {
+        id: imgA
         anchors.fill: parent
         source: wallpaperWin.wallA !== "" ? "file://" + wallpaperWin.wallA : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
         sourceSize.width: 1920
-        opacity: wallpaperWin.showA ? 1 : 0
-        visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        opacity: (wallpaperWin.frontA && status === Image.Ready) ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        onStatusChanged: {
+            if (status === Image.Ready && !wallpaperWin.frontA && wallpaperWin.wallA !== "" && wallpaperWin.pendingPath === wallpaperWin.wallA)
+                wallpaperWin.activate(true)
+        }
     }
 
     Image {
+        id: imgB
         anchors.fill: parent
         source: wallpaperWin.wallB !== "" ? "file://" + wallpaperWin.wallB : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
         sourceSize.width: 1920
-        opacity: wallpaperWin.showA ? 0 : 1
-        visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        opacity: (!wallpaperWin.frontA && status === Image.Ready) ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        onStatusChanged: {
+            if (status === Image.Ready && wallpaperWin.frontA && wallpaperWin.wallB !== "" && wallpaperWin.pendingPath === wallpaperWin.wallB)
+                wallpaperWin.activate(false)
+        }
     }
 }

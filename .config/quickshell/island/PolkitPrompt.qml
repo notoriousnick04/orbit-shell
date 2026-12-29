@@ -11,9 +11,11 @@ Column {
     property bool polkitShown: false
     Keys.onEscapePressed: shellRoot.closePolkit(true)
     Keys.onReturnPressed: shellRoot.submitPolkit()
+    function focusPanel() { forceActiveFocus(); polkitPassInput.forceActiveFocus() }
+    Component.onCompleted: { if (visible) polkitShown = true; focusPanel() }
     onVisibleChanged: {
-        if (visible) { forceActiveFocus(); polkitPassInput.forceActiveFocus(); polkitCol.polkitShown = true }
-        else { polkitShown = false }
+        if (visible) focusPanel()
+        else polkitShown = false
     }
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 

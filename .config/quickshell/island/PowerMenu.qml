@@ -18,16 +18,17 @@ Column {
         { label: "Logout", icon: "󰍃", cmd: "hyprctl dispatch 'hl.dsp.exit()'" }
     ]
     focus: shellRoot.powerOpen
+    function focusPanel() { powerIndex = 0; forceActiveFocus() }
     Keys.onEscapePressed: shellRoot.closePowerMenu()
     Keys.onLeftPressed: powerIndex = Math.max(0, powerIndex - 1)
     Keys.onRightPressed: powerIndex = Math.min(actions.length - 1, powerIndex + 1)
     Keys.onReturnPressed: { shellRoot.runCmd(actions[powerIndex].cmd); shellRoot.closePowerMenu() }
+    Component.onCompleted: { if (visible) powerShown = true; focusPanel() }
     onVisibleChanged: {
-        if (visible) { forceActiveFocus(); powerShowTimer.restart(); powerIndex = 0 }
-        else { powerShown = false; powerShowTimer.stop() }
+        if (visible) focusPanel()
+        else powerShown = false
     }
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    Timer { id: powerShowTimer; interval: 150; repeat: false; onTriggered: powerCol.powerShown = true }
 
     RowLayout {
         width: parent.width

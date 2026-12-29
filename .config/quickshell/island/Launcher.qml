@@ -5,7 +5,7 @@ import Quickshell
 ColumnLayout {
     id: launcherCol
     required property var shellRoot
-    function focusInput() { searchInput.forceActiveFocus() }
+    function focusPanel() { searchInput.forceActiveFocus() }
     anchors.fill: parent
     anchors.margins: shellRoot.panelMargin
     spacing: 10
@@ -13,11 +13,11 @@ ColumnLayout {
     opacity: launcherShown ? 1 : 0
     property bool launcherShown: false
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    Component.onCompleted: { if (visible) launcherShown = true; focusPanel() }
     onVisibleChanged: {
-        if (visible) launcherShowTimer.restart()
-        else { launcherShown = false; launcherShowTimer.stop() }
+        if (visible) focusPanel()
+        else launcherShown = false
     }
-    Timer { id: launcherShowTimer; interval: 150; repeat: false; onTriggered: launcherCol.launcherShown = true }
 
     Rectangle {
         Layout.fillWidth: true

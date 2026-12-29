@@ -75,12 +75,25 @@ Item {
             event.accepted = true
         }
     }
+    function focusPanel() { forceActiveFocus() }
+    Component.onCompleted: {
+        if (visible) {
+            pickerShown = true
+            shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperFiles.indexOf(shellRoot.wallpaperPath))
+            focusPanel()
+        }
+    }
     onVisibleChanged: {
-        if (visible) { forceActiveFocus(); pickerShowTimer.restart(); shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperFiles.indexOf(shellRoot.wallpaperPath)) }
-        else { pickerShown = false; pickerShowTimer.stop(); confirmDeletePath = ""; deleteConfirmYes = false }
+        if (visible) {
+            shellRoot.wallpaperIndex = Math.max(0, shellRoot.wallpaperFiles.indexOf(shellRoot.wallpaperPath))
+            focusPanel()
+        } else {
+            pickerShown = false
+            confirmDeletePath = ""
+            deleteConfirmYes = false
+        }
     }
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    Timer { id: pickerShowTimer; interval: 150; repeat: false; onTriggered: pickerRoot.pickerShown = true }
 
     ColumnLayout {
         id: pickerCol

@@ -95,17 +95,42 @@ RowLayout {
         else if (shellRoot.settingsSection === "appearance") { shellRoot.applyAccent() }
         else if (shellRoot.settingsSection === "system") { shellRoot.togglePasswordlessSudo() }
     }
+    function focusPanel() {
+        forceActiveFocus()
+        if (shellRoot.settingsSection === "network" && shellRoot.wifiPasswordSsid === "") shellRoot.refreshQuickSettings()
+    }
+    property int lastSectionIdx: shellRoot.settingsSections.indexOf(shellRoot.settingsSection)
+    property int slideDir: 1
+    property real sectionReveal: 1
+    Connections {
+        target: shellRoot
+        function onSettingsSectionChanged() {
+            var idx = shellRoot.settingsSections.indexOf(shellRoot.settingsSection)
+            settingsCol.slideDir = idx >= settingsCol.lastSectionIdx ? 1 : -1
+            settingsCol.lastSectionIdx = idx
+            sectionAnim.restart()
+        }
+    }
+    SequentialAnimation {
+        id: sectionAnim
+        PropertyAction { target: settingsCol; property: "sectionReveal"; value: 0 }
+        NumberAnimation { target: settingsCol; property: "sectionReveal"; to: 1; duration: 190; easing.type: Easing.OutCubic }
+    }
+    Component.onCompleted: {
+        if (visible) {
+            settingsShown = true
+            focusPanel()
+        }
+    }
     onVisibleChanged: {
-        if (visible) { forceActiveFocus(); settingsShowTimer.restart() }
+        if (visible) focusPanel()
         else {
             settingsShown = false
-            settingsShowTimer.stop()
             shellRoot.wifiPasswordSsid = ""
             shellRoot.wifiPassword = ""
         }
     }
     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    Timer { id: settingsShowTimer; interval: 160; repeat: false; onTriggered: settingsCol.settingsShown = true }
 
     // Sidebar
     ColumnLayout {
@@ -241,6 +266,8 @@ RowLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
+            opacity: settingsCol.sectionReveal
+            transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
             Text {
                 text: shellRoot.settingsSection.charAt(0).toUpperCase() + shellRoot.settingsSection.slice(1)
                 color: shellRoot.cText
@@ -271,6 +298,8 @@ RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? implicitHeight : 0
             spacing: 8
+            opacity: settingsCol.sectionReveal
+            transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
 
             Rectangle {
                 Layout.fillWidth: true
@@ -444,6 +473,8 @@ RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? implicitHeight : 0
             spacing: 8
+            opacity: settingsCol.sectionReveal
+            transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
 
             Rectangle {
                 Layout.fillWidth: true
@@ -538,6 +569,8 @@ RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? implicitHeight : 0
             spacing: 10
+            opacity: settingsCol.sectionReveal
+            transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
 
             Rectangle {
                 Layout.fillWidth: true
@@ -662,6 +695,8 @@ RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? implicitHeight : 0
             spacing: 10
+            opacity: settingsCol.sectionReveal
+            transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
 
             Repeater {
                 model: [
@@ -719,6 +754,8 @@ RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? implicitHeight : 0
             spacing: 8
+            opacity: settingsCol.sectionReveal
+            transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
 
             Rectangle {
                 Layout.fillWidth: true

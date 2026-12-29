@@ -5,6 +5,8 @@ import Quickshell.Wayland
 import Quickshell.Services.Notifications
 import Quickshell.Services.Mpris
 import Quickshell.Services.Polkit
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -19,21 +21,36 @@ ShellRoot {
     readonly property string toggleSudoScript: configHome + "/quickshell/toggle-sudo.sh"
     readonly property string themeSyncScript: configHome + "/quickshell/theme-sync.sh"
 
-    property var notifications: []
+    ListModel {
+        id: notifModel
+        dynamicRoles: true
+    }
+    readonly property alias notificationModel: notifModel
+    readonly property int notificationCount: notifModel.count
 
     function pushNotification(notification) {
         var now = Date.now()
-        var item = {
-            id: String(now) + "-" + Math.random(),
+        notifModel.insert(0, {
             appName: notification.appName || "Notification",
             summary: notification.summary || "",
             body: notification.body || "",
-            ts: now
+            ts: now,
+            leaving: false
+        })
+        var active = 0
+        for (var i = 0; i < notifModel.count; i++) {
+            if (!notifModel.get(i).leaving) active++
         }
-        var arr = notifications.slice()
-        arr.unshift(item)
-        if (arr.length > 3) arr = arr.slice(0, 3)
-        notifications = arr
+        var trimmed = false
+        for (var j = notifModel.count - 1; j >= 0 && active > 3; j--) {
+            if (!notifModel.get(j).leaving) {
+                notifModel.setProperty(j, "leaving", true)
+                active--
+                trimmed = true
+            }
+        }
+        if (trimmed) notifRemoveTimer.restart()
+        root.scheduleNotifPrune()
     }
 
     NotificationServer {
@@ -44,20 +61,56 @@ ShellRoot {
         }
     }
 
-    function pruneNotifications() {
+    function scheduleNotifPrune() {
         var now = Date.now()
-        var arr = []
-        for (var i = 0; i < notifications.length; i++) {
-            if ((now - notifications[i].ts) < 5000) arr.push(notifications[i])
+        var next = -1
+        for (var i = 0; i < notifModel.count; i++) {
+            var it = notifModel.get(i)
+            if (it.leaving) continue
+            var left = 5000 - (now - it.ts)
+            if (left <= 0) { next = 0; break }
+            if (next < 0 || left < next) next = left
         }
-        if (arr.length !== notifications.length) notifications = arr
+        if (next < 0) {
+            notifPruneTimer.stop()
+            return
+        }
+        notifPruneTimer.interval = Math.max(20, Math.ceil(next))
+        notifPruneTimer.restart()
     }
 
+    function pruneNotifications() {
+        var now = Date.now()
+        var hasLeaving = false
+        for (var i = 0; i < notifModel.count; i++) {
+            var it = notifModel.get(i)
+            if (!it.leaving && (now - it.ts) >= 5000) {
+                notifModel.setProperty(i, "leaving", true)
+                hasLeaving = true
+            }
+        }
+        if (hasLeaving) notifRemoveTimer.restart()
+        root.scheduleNotifPrune()
+    }
+
+    function removeLeavingNotifications() {
+        for (var i = notifModel.count - 1; i >= 0; i--) {
+            if (notifModel.get(i).leaving) notifModel.remove(i)
+        }
+        root.scheduleNotifPrune()
+    }
+
+    Timer { id: notifPruneTimer; repeat: false; onTriggered: root.pruneNotifications() }
+    Timer { id: notifRemoveTimer; interval: 230; repeat: false; onTriggered: root.removeLeavingNotifications() }
+
     Timer {
-        interval: 1000
-        running: true
+        id: fxTicker
+        interval: 33
         repeat: true
-        onTriggered: root.pruneNotifications()
+        running: root.fxActive
+        triggeredOnStart: true
+        onRunningChanged: if (running) root.fxLastTime = -1
+        onTriggered: root.tickFx()
     }
 
     Timer {
@@ -101,7 +154,6 @@ ShellRoot {
     property bool criticalBatteryWarned: false
     property bool batteryTransitionGuard: false
     property bool batteryDischarging: false
-    property string batteryPath: ""
 
     property string searchText: ""
     property int selectedIndex: 0
@@ -246,6 +298,51 @@ ShellRoot {
         var f = Math.max(0, Math.min(1, fraction))
         activePlayer.position = f * mediaLength
     }
+    onFxActiveChanged: {
+        if (fxActive) marqueeEpoch = fxTime
+        else fxLastTime = -1
+    }
+    onMediaTitleChanged: {
+        titlePulse++
+        marqueeEpoch = fxTime
+    }
+    onMediaArtistChanged: artistPulse++
+    function tickFx() {
+        var now = Date.now()
+        if (root.fxLastTime < 0) root.fxLastTime = now
+        var dt = Math.max(0, Math.min(100, now - root.fxLastTime))
+        root.fxLastTime = now
+        root.fxTime += dt
+        if (root.hoverExpanded && root.mediaPlaying && !root.panelOpen) {
+            root.vinylAngle = (root.vinylAngle + dt * 0.018) % 360
+        }
+    }
+    function ringProgress(index) {
+        return Math.max(0, Math.min(1, (root.expandReveal - index * 0.12) / 0.55))
+    }
+    function eqHeight(index) {
+        var base = root.eqBases[index] || 4
+        if (!root.mediaPlaying) return base
+        var peak = root.eqPeaks[index] || base
+        var period = root.eqPeriods[index] || 1000
+        var phase = ((root.fxTime / period) + index * 0.19) % 1
+        var wave = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2)
+        return base + (peak - base) * wave
+    }
+    function marqueeX(overflow) {
+        if (overflow <= 0) return 0
+        var scroll = Math.max(1200, overflow * 35)
+        var cycle = 1200 + scroll + 900 + 350
+        var t = Math.max(0, root.fxTime - root.marqueeEpoch) % cycle
+        if (t < 1200) return 0
+        t -= 1200
+        if (t < scroll) return -overflow * (t / scroll)
+        t -= scroll
+        if (t < 900) return -overflow
+        t -= 900
+        var p = Math.min(1, t / 350)
+        return -overflow * Math.pow(1 - p, 3)
+    }
 
     readonly property int accentCustomIndex: accentOptions.length
     readonly property bool customAccentActive: accentIndex === accentCustomIndex
@@ -338,6 +435,34 @@ ShellRoot {
     readonly property int powerPanelSpacing: 12
     readonly property int pillPowerWidth: 2 * panelMarginWide + powerActionCount * powerActionWidth + (powerActionCount - 1) * powerActionSpacing
 
+    // Morph + animation tokens. Expanded height is laid out from these, never
+    // from the animated pill height, so content geometry stays stable mid-morph.
+    readonly property int morphDuration: 240
+    readonly property int morphEase: Easing.OutCubic
+    readonly property int expandedContentTop: (pillExpandedVerticalPadding / 2) - 5
+    readonly property int compactStatusTop: 5
+    readonly property int compactStatusHeight: 18
+    readonly property int ringSize: 30
+    readonly property int mediaGap: 10
+    readonly property int mediaCardWidth: 480
+    readonly property int mediaCardHeight: 144
+    readonly property int pillExpandedIdleHeight: ringSize + pillExpandedVerticalPadding
+    readonly property int pillExpandedMediaHeight: ringSize + mediaGap + mediaCardHeight + pillExpandedVerticalPadding
+    property real expandReveal: (hoverExpanded && !panelOpen && !osdMode) ? 1 : 0
+    Behavior on expandReveal { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+
+    property real fxTime: 0
+    property real fxLastTime: -1
+    property bool fxActive: mediaPlaying && !panelOpen && !osdMode && !islandHidden
+    property real vinylAngle: 0
+    property real marqueeEpoch: 0
+    property int osdPulse: 0
+    property int titlePulse: 0
+    property int artistPulse: 0
+    readonly property var eqBases: [4, 5, 4, 5, 4]
+    readonly property var eqPeaks: [10, 7, 16, 13, 10]
+    readonly property var eqPeriods: [760, 880, 1000, 1120, 1240]
+
     onAccentIndexChanged: applyAccent()
     onCustomAccentChanged: if (accentIndex === accentCustomIndex) applyAccent()
 
@@ -422,7 +547,7 @@ ShellRoot {
         searchText = ""
         selectedIndex = 0
         launcherOpen = true
-        launcherPanel.focusInput()
+        Qt.callLater(function() { if (launcherLoader.item) launcherLoader.item.focusPanel() })
     }
     function closeLauncher() {
         launcherOpen = false
@@ -693,8 +818,9 @@ ShellRoot {
         wifiRefreshTimer2.restart()
     }
     function refreshBt() { btStatusProc.running = true; btListProc.running = true }
-    function refreshBrightness() { brightnessProc.running = true }
-    function refreshSound() { volumeProc.running = true }
+    function refreshBrightness() { brightnessFile.reload(); root.syncBrightness() }
+    function refreshSound() { root.syncAudioSink() }
+    function refreshWifiStatus() { wifiStatusProc.running = true }
     function refreshDefaults() { defaultAppsProc.running = true }
     function refreshPasswordlessSudo() { passwordlessSudoProc.running = false; passwordlessSudoProc.command = ["sh", "-c", "sudo -n -l 2>/dev/null | grep -q NOPASSWD && echo on || echo off"]; passwordlessSudoProc.running = true }
     function togglePasswordlessSudo() {
@@ -733,29 +859,112 @@ ShellRoot {
     }
     function refreshQuickSettings() { refreshWifi(); refreshBt(); refreshBrightness(); refreshSound(); refreshDefaults(); refreshPasswordlessSudo() }
 
+    function volumeIconFor(pct, muted) {
+        if (muted || pct <= 0) return "󰖁"
+        if (pct < 35) return "󰕿"
+        if (pct < 70) return "󰖀"
+        return "󰕾"
+    }
+    function writeSinkVolume(pct, unmute) {
+        var sink = Pipewire.defaultAudioSink
+        if (!Pipewire.ready || !sink || !sink.ready || !sink.audio) return
+        if (unmute && sink.audio.muted) sink.audio.muted = false
+        sink.audio.volume = Math.max(0, Math.min(1.5, pct / 100))
+    }
+    function writeSinkMuted(muted) {
+        var sink = Pipewire.defaultAudioSink
+        if (!Pipewire.ready || !sink || !sink.ready || !sink.audio) return
+        sink.audio.muted = muted
+    }
+    function syncAudioSink() {
+        var sink = Pipewire.defaultAudioSink
+        if (!Pipewire.ready || !sink || !sink.ready || !sink.audio) return
+        var vol = Number(sink.audio.volume)
+        if (!isFinite(vol) || vol < 0) return
+        var pct = Math.round(vol * 100)
+        var muted = !!sink.audio.muted
+        var changed = root.lastVolumePercent !== -1 && (pct !== root.lastVolumePercent || muted !== root.volumeMuted)
+        root.volumeMuted = muted
+        root.volumeText = pct + "%"
+        root.volumeIcon = root.volumeIconFor(pct, muted)
+        root.lastVolumePercent = pct
+        if (changed) root.showOsd(root.volumeIcon, muted ? "Muted" : "Volume", pct)
+    }
+    function syncBrightness() {
+        var raw = parseInt(brightnessFile.text().trim(), 10)
+        var max = parseInt(maxBrightnessFile.text().trim(), 10)
+        if (!isFinite(raw) || !isFinite(max) || max <= 0) {
+            root.hasBrightness = false
+            return
+        }
+        var n = Math.max(0, Math.min(100, Math.round(raw * 100 / max)))
+        var changed = root.lastBrightnessValue !== -1 && n !== root.lastBrightnessValue
+        root.brightnessValue = n
+        root.hasBrightness = true
+        if (changed) root.showOsd("󰃠", "Brightness", n)
+        root.lastBrightnessValue = n
+    }
+    function syncBattery() {
+        var dev = UPower.displayDevice
+        if (!dev || !dev.ready || !dev.isPresent) {
+            root.hasBattery = false
+            return
+        }
+        root.hasBattery = true
+        var raw = Number(dev.percentage)
+        if (!isFinite(raw) || raw <= 0) return
+        var pct = Math.round(raw * 100)
+        var charging = dev.state === UPowerDeviceState.Charging || dev.state === UPowerDeviceState.FullyCharged
+        var discharging = dev.state === UPowerDeviceState.Discharging
+        if (root.batteryCharging !== charging) {
+            root.batteryTransitionGuard = true
+            batteryTransitionTimer.restart()
+        }
+        root.batteryCharging = charging
+        root.batteryDischarging = discharging
+        root.batteryText = pct + "%"
+        if (charging) root.batteryIcon = ""
+        else if (pct >= 90) root.batteryIcon = "󰁹"
+        else if (pct >= 70) root.batteryIcon = "󰂁"
+        else if (pct >= 50) root.batteryIcon = "󰁿"
+        else if (pct >= 30) root.batteryIcon = "󰁽"
+        else if (pct >= 10) root.batteryIcon = "󰁻"
+        else root.batteryIcon = "󰂎"
+
+        if (charging) {
+            root.lowBatteryWarned = false
+            root.criticalBatteryWarned = false
+        } else if (discharging && pct > 0 && !root.batteryTransitionGuard) {
+            if (pct > 20) root.lowBatteryWarned = false
+            if (pct > 10) root.criticalBatteryWarned = false
+            if (pct <= 10 && !root.criticalBatteryWarned) {
+                root.criticalBatteryWarned = true
+                root.lowBatteryWarned = true
+                root.pushNotification({ appName: "Battery", summary: "Critical battery", body: "Battery at " + pct + "%. Plug in now." })
+            } else if (pct <= 20 && !root.lowBatteryWarned) {
+                root.lowBatteryWarned = true
+                root.pushNotification({ appName: "Battery", summary: "Low battery", body: "Battery at " + pct + "%." })
+            }
+        }
+    }
+
     function bumpVolume(dir) {
         var cur = parseInt(root.volumeText) || 0
         var next = dir === "5%+" ? Math.min(150, cur + 5) : Math.max(0, cur - 5)
         root.volumeMuted = false
         root.volumeText = next + "%"
-        if (next === 0) root.volumeIcon = "󰖁"
-        else if (next < 35) root.volumeIcon = "󰕿"
-        else if (next < 70) root.volumeIcon = "󰖀"
-        else root.volumeIcon = "󰕾"
+        root.volumeIcon = root.volumeIconFor(next, false)
         root.lastVolumePercent = next
         showOsd(root.volumeIcon, "Volume", next)
-        runCmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ " + dir)
+        writeSinkVolume(next, true)
     }
     function toggleMute() {
         root.volumeMuted = !root.volumeMuted
         var pct = parseInt(root.volumeText) || 0
         root.lastVolumePercent = pct
-        if (root.volumeMuted || pct === 0) root.volumeIcon = "󰖁"
-        else if (pct < 35) root.volumeIcon = "󰕿"
-        else if (pct < 70) root.volumeIcon = "󰖀"
-        else root.volumeIcon = "󰕾"
+        root.volumeIcon = root.volumeIconFor(pct, root.volumeMuted)
         showOsd(root.volumeIcon, root.volumeMuted ? "Muted" : "Volume", pct)
-        runCmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+        writeSinkMuted(root.volumeMuted)
     }
     function bumpBrightness(dir) {
         var next = dir === "5%+" ? Math.min(100, root.brightnessValue + 5) : Math.max(1, root.brightnessValue - 5)
@@ -771,24 +980,18 @@ ShellRoot {
         osdLabel = label
         osdValue = Math.max(0, Math.min(150, value))
         osdVisible = true
+        root.osdPulse++
         osdHideTimer.restart()
     }
-
-    property real pendingVolume: -1
-    property int pendingBrightness: -1
 
     function setVolumePercent(pct) {
         pct = Math.max(0, Math.min(150, pct))
         root.volumeMuted = false
         root.volumeText = pct + "%"
-        if (pct === 0) root.volumeIcon = "󰖁"
-        else if (pct < 35) root.volumeIcon = "󰕿"
-        else if (pct < 70) root.volumeIcon = "󰖀"
-        else root.volumeIcon = "󰕾"
+        root.volumeIcon = root.volumeIconFor(pct, false)
         root.lastVolumePercent = pct
         if (!root.settingsOpen) showOsd(root.volumeIcon, "Volume", pct)
-        pendingVolume = pct / 100
-        volumeApplyTimer.restart()
+        writeSinkVolume(pct, true)
     }
 
     function setBrightnessPercent(pct) {
@@ -796,8 +999,7 @@ ShellRoot {
         root.brightnessValue = pct
         root.lastBrightnessValue = pct
         if (!root.settingsOpen) showOsd("󰃠", "Brightness", pct)
-        pendingBrightness = pct
-        brightnessApplyTimer.restart()
+        runCmd("brightnessctl set " + pct + "%")
     }
 
     IpcHandler {
@@ -858,14 +1060,6 @@ ShellRoot {
     Timer { id: btRefreshTimer; interval: 1500; repeat: false; onTriggered: root.refreshBt() }
     Timer { id: defaultsRefreshTimer; interval: 400; repeat: false; onTriggered: root.refreshDefaults() }
     Timer { id: osdHideTimer; interval: 1500; repeat: false; onTriggered: root.osdVisible = false }
-    Timer {
-        id: volumeApplyTimer; interval: 60; repeat: false
-        onTriggered: if (root.pendingVolume >= 0) { root.runCmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ " + root.pendingVolume.toFixed(2)); root.pendingVolume = -1 }
-    }
-    Timer {
-        id: brightnessApplyTimer; interval: 60; repeat: false
-        onTriggered: if (root.pendingBrightness >= 0) { root.runCmd("brightnessctl set " + root.pendingBrightness + "%"); root.pendingBrightness = -1 }
-    }
     Process {
         id: wifiStatusProc
         command: ["sh", "-c", "nmcli -t -f WIFI g 2>/dev/null; echo '---'; nmcli -t -f TYPE,STATE,CONNECTION dev status 2>/dev/null | awk -F: '$1==\"wifi\" && $2==\"connected\" {print $3; exit}'"]
@@ -901,33 +1095,21 @@ ShellRoot {
         }
     }
 
-    Process {
-        id: brightnessProc
-        command: ["sh", "-c", "brightnessctl -m 2>/dev/null | head -1"]
-        stdout: SplitParser {
-            onRead: function(line) {
-                var parts = line.split(",")
-                if (parts.length >= 4) {
-                    var p = parts[3].replace("%", "").trim()
-                    var n = parseInt(p)
-                    if (!isNaN(n)) {
-                        var changed = root.lastBrightnessValue !== -1 && n !== root.lastBrightnessValue
-                        root.brightnessValue = n
-                        root.hasBrightness = true
-                        if (changed) root.showOsd("󰃠", "Brightness", n)
-                        root.lastBrightnessValue = n
-                    }
-                }
-            }
-        }
+    FileView {
+        id: brightnessFile
+        path: "/sys/class/backlight/intel_backlight/brightness"
+        watchChanges: true
+        onFileChanged: reload()
+        onTextChanged: root.syncBrightness()
+        Component.onCompleted: root.syncBrightness()
     }
-
-    Timer {
-        interval: 200
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!brightnessProc.running) brightnessProc.running = true
+    FileView {
+        id: maxBrightnessFile
+        path: "/sys/class/backlight/intel_backlight/max_brightness"
+        watchChanges: true
+        onFileChanged: reload()
+        onTextChanged: root.syncBrightness()
+        Component.onCompleted: root.syncBrightness()
     }
 
     Process {
@@ -1164,128 +1346,45 @@ ShellRoot {
     }
 
     Timer {
-        interval: 1000
+        id: clockTimer
+        interval: Math.max(50, 60000 - (Date.now() % 60000))
         running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.clockText = Qt.formatDateTime(new Date(), "HH:mm")
-    }
-
-    Process {
-        id: volumeProc
-        command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null"]
-        stdout: SplitParser {
-            onRead: function(line) {
-                var m = line.match(/Volume:\s*([0-9.]+)/)
-                if (m) {
-                    var pct = Math.round(parseFloat(m[1]) * 100)
-                    var muted = line.indexOf("[MUTED]") !== -1
-                    var changed = root.lastVolumePercent !== -1 && (pct !== root.lastVolumePercent || muted !== root.volumeMuted)
-                    root.volumeMuted = muted
-                    root.volumeText = pct + "%"
-                    if (muted || pct === 0) root.volumeIcon = "󰖁"
-                    else if (pct < 35) root.volumeIcon = "󰕿"
-                    else if (pct < 70) root.volumeIcon = "󰖀"
-                    else root.volumeIcon = "󰕾"
-                    if (changed) root.showOsd(root.volumeIcon, muted ? "Muted" : "Volume", pct)
-                    root.lastVolumePercent = pct
-                } else {
-                    root.volumeText = "--%"
-                    root.volumeIcon = "󰖁"
-                    root.volumeMuted = false
-                }
-            }
+        repeat: false
+        onTriggered: {
+            root.clockText = Qt.formatDateTime(new Date(), "HH:mm")
+            interval = Math.max(50, 60000 - (Date.now() % 60000))
+            restart()
         }
     }
-    Timer {
-        interval: 200
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!volumeProc.running) volumeProc.running = true
-    }
 
-    Process {
-        id: batteryDetect
-        command: ["sh", "-c", "ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1"]
-        stdout: SplitParser {
-            onRead: function(line) {
-                var p = line.trim()
-                if (p.length > 0) {
-                    root.batteryPath = p
-                    root.hasBattery = true
-                    batteryPoll.running = true
-                    batteryPoll.triggered()
-                } else {
-                    root.hasBattery = false
-                }
-            }
-        }
-        Component.onCompleted: running = true
+    PwObjectTracker {
+        objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : []
+        Component.onCompleted: root.syncAudioSink()
     }
-
-    Process {
-        id: batteryProc
-        command: ["sh", "-c", root.batteryPath !== "" ? "cat " + root.batteryPath + "/capacity 2>/dev/null; echo '---'; cat " + root.batteryPath + "/status 2>/dev/null" : "echo ''"]
-        property var lines: []
-        stdout: SplitParser {
-            onRead: function(line) { batteryProc.lines.push(line.trim()) }
-        }
-        onRunningChanged: {
-            if (running) {
-                lines = []
-            } else {
-                var cap = ""
-                var status = ""
-                for (var i = 0; i < lines.length; i++) {
-                    if (lines[i] === "---") continue
-                    if (cap === "") cap = lines[i]
-                    else if (status === "") status = lines[i]
-                }
-                if (cap !== "" && cap !== "''") {
-                    var pct = parseInt(cap)
-                    var charging = status === "Charging" || status === "Full"
-                    var discharging = status === "Discharging"
-                    if (root.batteryCharging !== charging) {
-                        root.batteryTransitionGuard = true
-                        batteryTransitionTimer.restart()
-                    }
-                    root.batteryCharging = charging
-                    root.batteryDischarging = discharging
-                    if (!isNaN(pct) && pct >= 0) root.batteryText = pct + "%"
-                    if (charging) root.batteryIcon = ""
-                    else if (!isNaN(pct) && pct >= 90) root.batteryIcon = "󰁹"
-                    else if (!isNaN(pct) && pct >= 70) root.batteryIcon = "󰂁"
-                    else if (!isNaN(pct) && pct >= 50) root.batteryIcon = "󰁿"
-                    else if (!isNaN(pct) && pct >= 30) root.batteryIcon = "󰁽"
-                    else if (!isNaN(pct) && pct >= 10) root.batteryIcon = "󰁻"
-                    else if (!isNaN(pct)) root.batteryIcon = "󰂎"
-
-                    if (charging) {
-                        root.lowBatteryWarned = false
-                        root.criticalBatteryWarned = false
-                    } else if (discharging && !isNaN(pct) && pct > 0 && !root.batteryTransitionGuard) {
-                        if (pct > 20) root.lowBatteryWarned = false
-                        if (pct > 10) root.criticalBatteryWarned = false
-                        if (pct <= 10 && !root.criticalBatteryWarned) {
-                            root.criticalBatteryWarned = true
-                            root.lowBatteryWarned = true
-                            root.pushNotification({ appName: "Battery", summary: "Critical battery", body: "Battery at " + pct + "%. Plug in now." })
-                        } else if (pct <= 20 && !root.lowBatteryWarned) {
-                            root.lowBatteryWarned = true
-                            root.pushNotification({ appName: "Battery", summary: "Low battery", body: "Battery at " + pct + "%." })
-                        }
-                    }
-                }
-            }
-        }
+    Connections {
+        target: Pipewire
+        function onReadyChanged() { root.syncAudioSink() }
+        function onDefaultAudioSinkChanged() { root.syncAudioSink() }
     }
-    Timer {
-        id: batteryPoll
-        interval: 2000
-        running: false
-        repeat: true
-        onTriggered: { if (root.hasBattery && root.batteryPath !== "") batteryProc.running = true }
+    Connections {
+        target: Pipewire.defaultAudioSink
+        ignoreUnknownSignals: true
+        function onReadyChanged() { root.syncAudioSink() }
+    }
+    Connections {
+        target: Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.audio ? Pipewire.defaultAudioSink.audio : null
+        ignoreUnknownSignals: true
+        function onVolumesChanged() { root.syncAudioSink() }
+        function onMutedChanged() { root.syncAudioSink() }
+    }
+    Connections {
+        target: UPower.displayDevice
+        ignoreUnknownSignals: true
+        function onReadyChanged() { root.syncBattery() }
+        function onPercentageChanged() { root.syncBattery() }
+        function onStateChanged() { root.syncBattery() }
+        function onIsPresentChanged() { root.syncBattery() }
+        Component.onCompleted: root.syncBattery()
     }
     Timer {
         id: batteryTransitionTimer
@@ -1396,18 +1495,18 @@ ShellRoot {
                 : root.mediaPlaying ? (root.batteryCharging ? root.pillCompactPlayingChargingWidth : root.pillCompactPlayingWidth)
                 : (root.batteryCharging ? root.pillCompactIdleChargingWidth : root.pillCompactIdleWidth)
             implicitHeight: root.osdMode ? root.pillOsdHeight
-                : root.settingsOpen ? settingsPanel.desiredHeight
-                : root.wallpaperPickerOpen ? (wallpaperPanel.implicitHeight + 2 * root.panelMargin)
-                : root.launcherOpen ? (launcherPanel.implicitHeight + 2 * root.panelMargin)
-                : root.polkitOpen ? (polkitPanel.implicitHeight + 2 * root.panelMarginWide)
+                : root.settingsOpen ? (settingsLoader.item ? settingsLoader.item.desiredHeight : 0)
+                : root.wallpaperPickerOpen ? ((wallpaperLoader.item ? wallpaperLoader.item.implicitHeight : 0) + 2 * root.panelMargin)
+                : root.launcherOpen ? ((launcherLoader.item ? launcherLoader.item.implicitHeight : 0) + 2 * root.panelMargin)
+                : root.polkitOpen ? ((polkitLoader.item ? polkitLoader.item.implicitHeight : 0) + 2 * root.panelMarginWide)
                 : root.keybindsOpen ? root.pillKeybindsHeight
-                : root.powerOpen ? (powerPanel.implicitHeight + 2 * root.panelMarginWide)
-                : root.hoverExpanded ? Math.max(root.pillExpandedMinHeight, expandedCol.implicitHeight + root.pillExpandedVerticalPadding)
+                : root.powerOpen ? ((powerLoader.item ? powerLoader.item.implicitHeight : 0) + 2 * root.panelMarginWide)
+                : root.hoverExpanded ? (root.mediaActive ? root.pillExpandedMediaHeight : root.pillExpandedIdleHeight)
                 : (root.mediaPlaying ? root.pillCompactPlayingHeight : root.pillCompactIdleHeight)
 
-            Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
-            Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
-            Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+            Behavior on implicitWidth { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+            Behavior on implicitHeight { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+            Behavior on radius { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
 
             HoverHandler {
                 id: hoverHandler
@@ -1421,7 +1520,7 @@ ShellRoot {
                 id: hoverDelay
                 interval: 220
                 repeat: false
-                onTriggered: if (hoverHandler.hovered && !root.panelOpen && !root.osdMode) { root.hoverExpanded = true; root.refreshWifi() }
+                onTriggered: if (hoverHandler.hovered && !root.panelOpen && !root.osdMode) { root.hoverExpanded = true; root.refreshWifiStatus() }
             }
 
             // Status row + workspace glyph stack
@@ -1431,18 +1530,12 @@ ShellRoot {
             Item {
                 id: statusRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.hoverExpanded ? (parent.height - statusLayout.implicitHeight) / 2 - 5 : 5
+                y: root.hoverExpanded ? root.expandedContentTop : root.compactStatusTop
                 width: root.hoverExpanded ? statusLayout.implicitWidth : pill.width
-                height: root.hoverExpanded ? statusLayout.implicitHeight : 18
+                height: root.hoverExpanded ? statusLayout.implicitHeight : root.compactStatusHeight
                 visible: !root.panelOpen && !root.osdMode
-                opacity: statusShown ? 1 : 0
-                property bool statusShown: !root.panelOpen && !root.osdMode
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                onVisibleChanged: {
-                    if (visible) statusShowTimer.restart()
-                    else { statusShown = false; statusShowTimer.stop() }
-                }
-                Timer { id: statusShowTimer; interval: 150; repeat: false; onTriggered: statusRow.statusShown = true }
+                opacity: (!root.panelOpen && !root.osdMode) ? 1 : 0
+                Behavior on opacity { enabled: !root.panelOpen && !root.osdMode; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     id: statusLayout
@@ -1452,7 +1545,7 @@ ShellRoot {
                     // Expanded content (single layout, conditional sections)
                     Column {
                         id: expandedCol
-                        spacing: 10
+                        spacing: root.mediaGap
                         Layout.alignment: Qt.AlignVCenter
                         visible: root.hoverExpanded && !root.panelOpen
 
@@ -1464,20 +1557,15 @@ ShellRoot {
                             // Battery
                             Row {
                                 id: detailsRow
-                                property bool shown: false
                                 property int batteryPercent: parseInt(root.batteryText) || 0
                                 property color batteryColor: root.batteryCharging ? root.cSuccess : (batteryPercent <= 10 ? root.cDanger : (batteryPercent <= 20 ? root.cWarn : root.cSuccess))
-                                visible: opacity > 0.01
-                                opacity: (shown && root.hoverExpanded && !root.panelOpen && root.hasBattery) ? 1 : 0
+                                property real reveal: root.ringProgress(0)
+                                visible: root.hasBattery
+                                opacity: reveal
                                 spacing: 6
-                                Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                                function updateShown() { if (root.hoverExpanded && !root.panelOpen && root.hasBattery) batteryShowTimer.restart(); else { shown = false; batteryShowTimer.stop() } }
-                                Component.onCompleted: updateShown()
-                                Connections { target: root; function onHoverExpandedChanged() { detailsRow.updateShown() } function onPanelOpenChanged() { detailsRow.updateShown() } function onHasBatteryChanged() { detailsRow.updateShown() } }
-                                Timer { id: batteryShowTimer; interval: 150; repeat: false; onTriggered: detailsRow.shown = true }
 
                                 Item {
-                                    width: 30; height: 30
+                                    width: root.ringSize; height: root.ringSize
                                     Canvas {
                                         id: batteryRing
                                         anchors.fill: parent
@@ -1487,13 +1575,13 @@ ShellRoot {
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
                                             ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var pct = Math.max(0, Math.min(100, detailsRow.batteryPercent)) / 100;
+                                            var pct = Math.max(0, Math.min(100, detailsRow.batteryPercent)) / 100 * detailsRow.reveal;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = detailsRow.batteryColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
                                         }
                                         Component.onCompleted: requestPaint()
                                     }
-                                    Connections { target: detailsRow; function onBatteryPercentChanged() { batteryRing.requestPaint() } function onBatteryColorChanged() { batteryRing.requestPaint() } }
+                                    Connections { target: detailsRow; function onBatteryPercentChanged() { batteryRing.requestPaint() } function onBatteryColorChanged() { batteryRing.requestPaint() } function onRevealChanged() { batteryRing.requestPaint() } }
                                     Text { anchors.centerIn: parent; text: detailsRow.batteryPercent; color: root.cText; font.pixelSize: 8; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
                                 }
                                 Text { text: "BAT"; color: root.cTextMuted; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
@@ -1502,20 +1590,14 @@ ShellRoot {
                             // Volume
                             Row {
                                 id: volumeRow
-                                property bool shown: false
                                 property int volumePercent: parseInt(root.volumeText) || 0
                                 property string volumeColor: root.volumeMuted ? root.cTextInactiveHex : root.accentColor
-                                visible: opacity > 0.01
-                                opacity: (shown && root.hoverExpanded && !root.panelOpen) ? 1 : 0
+                                property real reveal: root.ringProgress(1)
+                                opacity: reveal
                                 spacing: 6
-                                Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                                function updateShown() { if (root.hoverExpanded && !root.panelOpen) volumeShowTimer.restart(); else { shown = false; volumeShowTimer.stop() } }
-                                Component.onCompleted: updateShown()
-                                Connections { target: root; function onHoverExpandedChanged() { volumeRow.updateShown() } function onPanelOpenChanged() { volumeRow.updateShown() } }
-                                Timer { id: volumeShowTimer; interval: 150; repeat: false; onTriggered: volumeRow.shown = true }
 
                                 Item {
-                                    width: 30; height: 30
+                                    width: root.ringSize; height: root.ringSize
                                     Canvas {
                                         id: volumeRing
                                         anchors.fill: parent
@@ -1525,13 +1607,13 @@ ShellRoot {
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
                                             ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var pct = Math.max(0, Math.min(150, volumeRow.volumePercent)) / 150;
+                                            var pct = Math.max(0, Math.min(150, volumeRow.volumePercent)) / 150 * volumeRow.reveal;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = volumeRow.volumeColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
                                         }
                                         Component.onCompleted: requestPaint()
                                     }
-                                    Connections { target: volumeRow; function onVolumePercentChanged() { volumeRing.requestPaint() } function onVolumeColorChanged() { volumeRing.requestPaint() } }
+                                    Connections { target: volumeRow; function onVolumePercentChanged() { volumeRing.requestPaint() } function onVolumeColorChanged() { volumeRing.requestPaint() } function onRevealChanged() { volumeRing.requestPaint() } }
                                     Connections { target: root; function onVolumeTextChanged() { volumeRing.requestPaint() } function onVolumeMutedChanged() { volumeRing.requestPaint() } }
                                     Text { anchors.centerIn: parent; text: root.volumeIcon; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                                 }
@@ -1540,19 +1622,14 @@ ShellRoot {
                             // Brightness
                             Row {
                                 id: brightnessRow
-                                property bool shown: false
                                 property string brightnessColor: accentColor
-                                visible: opacity > 0.01
-                                opacity: (shown && root.hoverExpanded && !root.panelOpen && root.hasBrightness) ? 1 : 0
+                                property real reveal: root.ringProgress(2)
+                                visible: root.hasBrightness
+                                opacity: reveal
                                 spacing: 6
-                                Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                                function updateShown() { if (root.hoverExpanded && !root.panelOpen && root.hasBrightness) brightnessShowTimer.restart(); else { shown = false; brightnessShowTimer.stop() } }
-                                Component.onCompleted: updateShown()
-                                Connections { target: root; function onHoverExpandedChanged() { brightnessRow.updateShown() } function onPanelOpenChanged() { brightnessRow.updateShown() } function onHasBrightnessChanged() { brightnessRow.updateShown() } }
-                                Timer { id: brightnessShowTimer; interval: 150; repeat: false; onTriggered: brightnessRow.shown = true }
 
                                 Item {
-                                    width: 30; height: 30
+                                    width: root.ringSize; height: root.ringSize
                                     Canvas {
                                         id: brightnessRing
                                         anchors.fill: parent
@@ -1562,13 +1639,14 @@ ShellRoot {
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
                                             ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var pct = Math.max(0, Math.min(100, root.brightnessValue)) / 100;
+                                            var pct = Math.max(0, Math.min(100, root.brightnessValue)) / 100 * brightnessRow.reveal;
                                             var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
                                             ctx.strokeStyle = brightnessRow.brightnessColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
                                         }
                                         Component.onCompleted: requestPaint()
                                     }
                                     Connections { target: root; function onBrightnessValueChanged() { brightnessRing.requestPaint() } }
+                                    Connections { target: brightnessRow; function onRevealChanged() { brightnessRing.requestPaint() } }
                                     Text { anchors.centerIn: parent; text: "󰃠"; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                                 }
                             }
@@ -1576,21 +1654,15 @@ ShellRoot {
                             // Wi-Fi
                             Row {
                                 id: wifiRow
-                                property bool shown: false
                                 property bool connected: root.wifiEnabled && root.wifiSsid !== "Not connected" && root.wifiSsid !== "Wi-Fi off"
                                 property string wifiIcon: !root.wifiEnabled ? "󰤭" : (connected ? "󰖩" : "󰤯")
                                 property string wifiColor: connected ? accentColor : root.cTextInactiveHex
-                                visible: opacity > 0.01
-                                opacity: (shown && root.hoverExpanded && !root.panelOpen) ? 1 : 0
+                                property real reveal: root.ringProgress(3)
+                                opacity: reveal
                                 spacing: 6
-                                Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                                function updateShown() { if (root.hoverExpanded && !root.panelOpen) wifiShowTimer.restart(); else { shown = false; wifiShowTimer.stop() } }
-                                Component.onCompleted: updateShown()
-                                Connections { target: root; function onHoverExpandedChanged() { wifiRow.updateShown() } function onPanelOpenChanged() { wifiRow.updateShown() } function onWifiEnabledChanged() { wifiRow.updateShown() } function onWifiSsidChanged() { wifiRow.updateShown() } }
-                                Timer { id: wifiShowTimer; interval: 150; repeat: false; onTriggered: wifiRow.shown = true }
 
                                 Item {
-                                    width: 30; height: 30
+                                    width: root.ringSize; height: root.ringSize
                                     Canvas {
                                         id: wifiRing
                                         anchors.fill: parent
@@ -1600,11 +1672,12 @@ ShellRoot {
                                             var cx = width / 2, cy = height / 2, r = 12, lw = 3;
                                             ctx.lineWidth = lw; ctx.lineCap = "round";
                                             ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            ctx.strokeStyle = wifiRow.wifiColor; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI * 1.5, false); ctx.stroke();
+                                            var end = -Math.PI / 2 + Math.PI * 2 * wifiRow.reveal;
+                                            ctx.strokeStyle = wifiRow.wifiColor; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, end, false); ctx.stroke();
                                         }
                                         Component.onCompleted: requestPaint()
                                     }
-                                    Connections { target: wifiRow; function onWifiColorChanged() { wifiRing.requestPaint() } }
+                                    Connections { target: wifiRow; function onWifiColorChanged() { wifiRing.requestPaint() } function onRevealChanged() { wifiRing.requestPaint() } }
                                     Text { anchors.centerIn: parent; text: wifiRow.wifiIcon; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
                                 }
                             }
@@ -1613,16 +1686,10 @@ ShellRoot {
                         // Now Playing Deck — full-bloom media card
                         Item {
                             id: mediaHoverRow
-                            property bool shown: false
-                            width: 480
-                            height: 144
-                            visible: opacity > 0.01
-                            opacity: (shown && root.hoverExpanded && !root.panelOpen && root.mediaActive) ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                            function updateShown() { if (root.hoverExpanded && !root.panelOpen && root.mediaActive) mediaShowTimer.restart(); else { shown = false; mediaShowTimer.stop() } }
-                            Component.onCompleted: updateShown()
-                            Connections { target: root; function onHoverExpandedChanged() { mediaHoverRow.updateShown() } function onMediaActiveChanged() { mediaHoverRow.updateShown() } function onPanelOpenChanged() { mediaHoverRow.updateShown() } }
-                            Timer { id: mediaShowTimer; interval: 150; repeat: false; onTriggered: mediaHoverRow.shown = true }
+                            width: root.mediaCardWidth
+                            height: root.mediaCardHeight
+                            visible: root.mediaActive
+                            opacity: root.expandReveal
 
                             Row {
                                 width: parent.width
@@ -1659,6 +1726,59 @@ ShellRoot {
                                         border.color: root.cAccentLine
                                         clip: true
 
+                                        property bool frontA: true
+                                        property string pendingA: ""
+                                        property string pendingB: ""
+                                        property string artUrl: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
+                                        readonly property bool frontReady: frontA ? (artA.status === Image.Ready) : (artB.status === Image.Ready)
+                                        onArtUrlChanged: syncArt()
+                                        Component.onCompleted: syncArt()
+                                        function syncArt() {
+                                            var url = artUrl
+                                            if (url === "") {
+                                                artClearTimer.stop()
+                                                pendingA = ""
+                                                pendingB = ""
+                                                artA.source = ""
+                                                artB.source = ""
+                                                frontA = true
+                                                return
+                                            }
+                                            if (frontA) {
+                                                if (String(artA.source) === url) {
+                                                    if (String(artB.source) !== "") { artClearTimer.stop(); pendingB = ""; artB.source = "" }
+                                                    return
+                                                }
+                                                pendingB = url
+                                                artB.source = url
+                                            } else {
+                                                if (String(artB.source) === url) {
+                                                    if (String(artA.source) !== "") { artClearTimer.stop(); pendingA = ""; artA.source = "" }
+                                                    return
+                                                }
+                                                pendingA = url
+                                                artA.source = url
+                                            }
+                                        }
+                                        function activateSlot(isA) {
+                                            frontA = isA
+                                            if (isA) pendingA = ""
+                                            else pendingB = ""
+                                            artClearTimer.restart()
+                                        }
+                                        Timer {
+                                            id: artClearTimer
+                                            interval: 320
+                                            repeat: false
+                                            onTriggered: {
+                                                if (hoverArtFrame.frontA) {
+                                                    if (hoverArtFrame.pendingB === "" && String(artB.source) !== "" && String(artB.source) !== String(artA.source)) artB.source = ""
+                                                } else if (hoverArtFrame.pendingA === "" && String(artA.source) !== "" && String(artA.source) !== String(artB.source)) {
+                                                    artA.source = ""
+                                                }
+                                            }
+                                        }
+
                                         // Circular mask: Qt's Rectangle clip is rectangular,
                                         // so the spinning square artwork needs a real round mask.
                                         Rectangle {
@@ -1675,14 +1795,7 @@ ShellRoot {
                                             id: vinylDisc
                                             anchors.fill: parent
                                             anchors.margins: 2
-
-                                            RotationAnimator on rotation {
-                                                from: 0; to: 360
-                                                duration: 20000
-                                                loops: Animation.Infinite
-                                                running: root.mediaPlaying && root.hoverExpanded && !root.panelOpen
-                                                direction: RotationAnimator.Clockwise
-                                            }
+                                            rotation: root.vinylAngle
 
                                             Item {
                                                 id: vinylContent
@@ -1690,8 +1803,11 @@ ShellRoot {
                                                 visible: false
 
                                                 Rectangle {
+                                                    id: artFallback
                                                     anchors.fill: parent
-                                                    visible: !(root.activePlayer && root.activePlayer.trackArtUrl)
+                                                    visible: opacity > 0.001
+                                                    opacity: hoverArtFrame.frontReady ? 0 : 1
+                                                    Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                                                     gradient: Gradient {
                                                         GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42) }
                                                         GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18) }
@@ -1707,14 +1823,33 @@ ShellRoot {
                                                 }
 
                                                 Image {
-                                                    id: hoverArtImage
+                                                    id: artA
                                                     anchors.fill: parent
-                                                    source: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
                                                     fillMode: Image.PreserveAspectCrop
                                                     asynchronous: true
-                                                    cache: true
-                                                    opacity: status === Image.Ready ? 1 : 0
+                                                    cache: false
+                                                    source: ""
+                                                    opacity: (hoverArtFrame.frontA && status === Image.Ready) ? 1 : 0
                                                     Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                                    onStatusChanged: {
+                                                        if (status === Image.Ready && !hoverArtFrame.frontA && hoverArtFrame.pendingA === String(source) && hoverArtFrame.artUrl === String(source))
+                                                            hoverArtFrame.activateSlot(true)
+                                                    }
+                                                }
+
+                                                Image {
+                                                    id: artB
+                                                    anchors.fill: parent
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    asynchronous: true
+                                                    cache: false
+                                                    source: ""
+                                                    opacity: (hoverArtFrame.frontA || status !== Image.Ready) ? 0 : 1
+                                                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                                    onStatusChanged: {
+                                                        if (status === Image.Ready && hoverArtFrame.frontA && hoverArtFrame.pendingB === String(source) && hoverArtFrame.artUrl === String(source))
+                                                            hoverArtFrame.activateSlot(false)
+                                                    }
                                                 }
 
                                                 // Faint vinyl grooves.
@@ -1820,6 +1955,7 @@ ShellRoot {
 
                                     Text {
                                         id: deckTitle
+                                        property real reveal: 1
                                         width: parent.width
                                         text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
                                         color: root.cText
@@ -1828,10 +1964,17 @@ ShellRoot {
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                         maximumLineCount: 1
+                                        opacity: reveal
+                                        transform: Translate { y: (1 - deckTitle.reveal) * 6 }
+                                        SequentialAnimation {
+                                            id: deckTitleAnim
+                                            NumberAnimation { target: deckTitle; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+                                        }
                                     }
                                     Item { width: 1; height: 3 }
                                     Text {
                                         id: deckArtist
+                                        property real reveal: 1
                                         width: parent.width
                                         text: root.mediaArtist !== "" ? root.mediaArtist : "Unknown artist"
                                         color: root.cTextMuted
@@ -1839,6 +1982,17 @@ ShellRoot {
                                         font.family: "JetBrainsMono Nerd Font"
                                         elide: Text.ElideRight
                                         maximumLineCount: 1
+                                        opacity: reveal
+                                        transform: Translate { y: (1 - deckArtist.reveal) * 6 }
+                                        SequentialAnimation {
+                                            id: deckArtistAnim
+                                            NumberAnimation { target: deckArtist; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+                                        }
+                                    }
+                                    Connections {
+                                        target: root
+                                        function onTitlePulseChanged() { deckTitleAnim.restart() }
+                                        function onArtistPulseChanged() { deckArtistAnim.restart() }
                                     }
 
                                     Item { width: 1; height: 12 }
@@ -1871,6 +2025,10 @@ ShellRoot {
                                                 width: parent.width * (deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress)
                                                 height: 5; radius: 2.5
                                                 color: root.cAccent
+                                                Behavior on width {
+                                                    enabled: deckScrub.previewFrac < 0
+                                                    NumberAnimation { duration: 420; easing.type: Easing.Linear }
+                                                }
                                             }
                                             Rectangle {
                                                 width: 11; height: 11; radius: 5.5
@@ -1879,6 +2037,10 @@ ShellRoot {
                                                 border.color: root.cAccent
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 x: Math.max(0, Math.min(parent.width - width, parent.width * (deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress) - width / 2))
+                                                Behavior on x {
+                                                    enabled: deckScrub.previewFrac < 0
+                                                    NumberAnimation { duration: 420; easing.type: Easing.Linear }
+                                                }
                                             }
                                             MouseArea {
                                                 id: deckScrub
@@ -1921,7 +2083,9 @@ ShellRoot {
                                                 width: 32; height: 32; radius: 11
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: prevMa.containsMouse ? root.cHover : "transparent"
+                                                scale: prevMa.pressed ? 0.9 : 1
                                                 Behavior on color { ColorAnimation { duration: 100 } }
+                                                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: "󰒮"
@@ -1943,7 +2107,7 @@ ShellRoot {
                                                 width: 44; height: 44; radius: 22
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: playMa.containsMouse ? Qt.lighter(root.cAccent, 1.12) : root.cAccent
-                                                scale: playMa.containsMouse ? 1.05 : 1
+                                                scale: playMa.pressed ? 0.93 : (playMa.containsMouse ? 1.05 : 1)
                                                 Behavior on color { ColorAnimation { duration: 120 } }
                                                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                                 Text {
@@ -1967,7 +2131,9 @@ ShellRoot {
                                                 width: 32; height: 32; radius: 11
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 color: nextMa.containsMouse ? root.cHover : "transparent"
+                                                scale: nextMa.pressed ? 0.9 : 1
                                                 Behavior on color { ColorAnimation { duration: 100 } }
+                                                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: "󰒭"
@@ -1989,12 +2155,6 @@ ShellRoot {
                                 }
                             }
 
-                            SequentialAnimation {
-                                id: deckSwap
-                                PropertyAction { target: deckInfo; property: "opacity"; value: 0.35 }
-                                NumberAnimation { target: deckInfo; property: "opacity"; to: 1; duration: 240; easing.type: Easing.OutCubic }
-                            }
-                            Connections { target: root; function onMediaTitleChanged() { deckSwap.restart() } function onMediaArtistChanged() { deckSwap.restart() } }
                         }
                     }
 
@@ -2007,9 +2167,8 @@ ShellRoot {
 
                     Text {
                         id: clockLabel
-                        property bool shown: true
                         visible: opacity > 0.01
-                        opacity: (!root.hoverExpanded && shown) ? 1 : 0
+                        opacity: (!root.hoverExpanded && !root.panelOpen && !root.osdMode) ? 1 : 0
                         text: root.clockText
                         color: root.cText
                         font.pixelSize: 13
@@ -2017,18 +2176,13 @@ ShellRoot {
                         font.bold: true
                         x: root.mediaPlaying ? (compactMediaRow.x + compactMediaRow.implicitWidth + 8) : (parent.width - implicitWidth - ((root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0)) / 2
                         y: (parent.height - implicitHeight) / 2
-                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                        function updateShown() { if (!root.hoverExpanded) clockShowTimer.restart(); else { shown = false; clockShowTimer.stop() } }
-                        Component.onCompleted: updateShown()
-                        Connections { target: root; function onHoverExpandedChanged() { clockLabel.updateShown() } }
-                        Timer { id: clockShowTimer; interval: 140; repeat: false; onTriggered: clockLabel.shown = true }
+                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
                     // Compact media indicator (when playing, not hovered)
                     Row {
                         id: compactMediaRow
-                        property bool shown: false
                         visible: opacity > 0.01
-                        opacity: (shown && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) ? 1 : 0
+                        opacity: (root.mediaPlaying && !root.hoverExpanded && !root.panelOpen && !root.osdMode) ? 1 : 0
                         spacing: 6
                         x: {
                             if (!root.mediaPlaying) return 12
@@ -2037,11 +2191,7 @@ ShellRoot {
                             return (compactLayer.width - total) / 2
                         }
                         y: (parent.height - implicitHeight) / 2
-                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                        function updateShown() { if (root.mediaPlaying && !root.hoverExpanded && !root.panelOpen) compactShowTimer.restart(); else { shown = false; compactShowTimer.stop() } }
-                        Component.onCompleted: updateShown()
-                        Connections { target: root; function onHoverExpandedChanged() { compactMediaRow.updateShown() } function onMediaPlayingChanged() { compactMediaRow.updateShown() } function onPanelOpenChanged() { compactMediaRow.updateShown() } }
-                        Timer { id: compactShowTimer; interval: 140; repeat: false; onTriggered: compactMediaRow.shown = true }
+                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                         // Compact equalizer — five gradient capsules with desynced wave motion.
                         Item {
@@ -2061,27 +2211,11 @@ ShellRoot {
                                             width: parent.width
                                             radius: 1.25
                                             anchors.bottom: parent.bottom
-                                            height: 4 + (modelData % 2)
+                                            height: root.eqHeight(modelData)
                                             opacity: root.mediaPlaying ? 1 : 0.45
                                             gradient: Gradient {
                                                 GradientStop { position: 0.0; color: root.cAccent }
                                                 GradientStop { position: 1.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.45) }
-                                            }
-                                            SequentialAnimation on height {
-                                                loops: Animation.Infinite
-                                                running: root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
-                                                NumberAnimation {
-                                                    to: 7 + ((modelData * 3 + 1) % 4) * 3
-                                                    duration: 330 + modelData * 65
-                                                    easing.type: Easing.InOutSine
-                                                }
-                                                PauseAnimation { duration: 40 + (modelData % 3) * 55 }
-                                                NumberAnimation {
-                                                    to: 4 + (modelData % 2)
-                                                    duration: 290 + modelData * 50
-                                                    easing.type: Easing.InOutSine
-                                                }
-                                                PauseAnimation { duration: 30 + ((modelData + 1) % 3) * 40 }
                                             }
                                         }
                                     }
@@ -2095,6 +2229,7 @@ ShellRoot {
                             height: 18
                             clip: true
                             property real overflow: Math.max(0, mediaTitleText.implicitWidth - width)
+                            onOverflowChanged: root.marqueeEpoch = root.fxTime
                             Text {
                                 id: mediaTitleText
                                 text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
@@ -2102,16 +2237,7 @@ ShellRoot {
                                 font.pixelSize: 11
                                 font.family: "JetBrainsMono Nerd Font"
                                 anchors.verticalCenter: parent.verticalCenter
-                                x: 0
-                            }
-                            SequentialAnimation {
-                                running: mediaTitleBox.overflow > 0 && root.mediaPlaying && !root.hoverExpanded && !root.panelOpen
-                                loops: Animation.Infinite
-                                PropertyAction { target: mediaTitleText; property: "x"; value: 0 }
-                                PauseAnimation { duration: 1200 }
-                                NumberAnimation { target: mediaTitleText; property: "x"; to: -mediaTitleBox.overflow; duration: Math.max(1200, mediaTitleBox.overflow * 35); easing.type: Easing.Linear }
-                                PauseAnimation { duration: 900 }
-                                NumberAnimation { target: mediaTitleText; property: "x"; to: 0; duration: 350; easing.type: Easing.OutCubic }
+                                x: root.marqueeX(mediaTitleBox.overflow)
                             }
                         }
                     }
@@ -2119,9 +2245,8 @@ ShellRoot {
 
                     Text {
                         id: chargingBolt
-                        property bool shown: false
                         visible: opacity > 0.01
-                        opacity: (shown && !root.hoverExpanded && root.hasBattery && root.batteryCharging) ? 1 : 0
+                        opacity: (!root.hoverExpanded && root.hasBattery && root.batteryCharging && !root.panelOpen && !root.osdMode) ? 1 : 0
                         text: ""
                         color: root.cSuccess
                         font.pixelSize: 13
@@ -2129,11 +2254,7 @@ ShellRoot {
                         anchors.left: clockLabel.right
                         anchors.leftMargin: 6
                         anchors.verticalCenter: clockLabel.verticalCenter
-                        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                        function updateShown() { if (!root.hoverExpanded && root.hasBattery && root.batteryCharging) boltShowTimer.restart(); else { shown = false; boltShowTimer.stop() } }
-                        Component.onCompleted: updateShown()
-                        Connections { target: root; function onHoverExpandedChanged() { chargingBolt.updateShown() } function onBatteryChargingChanged() { chargingBolt.updateShown() } function onHasBatteryChanged() { chargingBolt.updateShown() } }
-                        Timer { id: boltShowTimer; interval: 140; repeat: false; onTriggered: chargingBolt.shown = true }
+                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
 
 
@@ -2142,21 +2263,33 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: statusRow.y + statusRow.height + (root.hoverExpanded ? 4 : 0.5)
+                y: root.hoverExpanded ? (root.expandedContentTop + root.ringSize + (root.mediaActive ? root.mediaGap + root.mediaCardHeight : 0) + 4) : (root.compactStatusTop + root.compactStatusHeight + 0.5)
                 height: 5
                 spacing: 4
                 visible: !root.panelOpen && !root.osdMode && Hyprland.workspaces.values.length > 0
+                Behavior on y { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
                 Repeater {
                     model: Hyprland.workspaces
                     delegate: Rectangle {
+                        id: workspaceGlyph
                         required property var modelData
                         anchors.verticalCenter: parent.verticalCenter
                         width: modelData.focused ? 18 : 5
                         height: 5
                         radius: 2.5
                         color: modelData.focused ? root.cAccent : root.cTextFaint
+                        scale: 1
                         Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         Behavior on color { ColorAnimation { duration: 150 } }
+                        SequentialAnimation {
+                            id: workspacePulse
+                            NumberAnimation { target: workspaceGlyph; property: "scale"; to: 1.4; duration: 110; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: workspaceGlyph; property: "scale"; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                        }
+                        Connections {
+                            target: modelData
+                            function onFocusedChanged() { if (modelData.focused) workspacePulse.restart() }
+                        }
                     }
                 }
             }
@@ -2214,10 +2347,21 @@ ShellRoot {
                     spacing: 10
 
                     Text {
+                        id: osdIconText
                         text: root.osdIcon
                         color: root.cAccent
                         font.pixelSize: 17
                         font.family: "JetBrainsMono Nerd Font"
+                        scale: 1
+                        SequentialAnimation {
+                            id: osdIconPulse
+                            NumberAnimation { target: osdIconText; property: "scale"; from: 0.82; to: 1.12; duration: 120; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: osdIconText; property: "scale"; to: 1; duration: 140; easing.type: Easing.OutCubic }
+                        }
+                        Connections {
+                            target: root
+                            function onOsdPulseChanged() { osdIconPulse.restart() }
+                        }
                     }
                     Text {
                         text: root.osdLabel
@@ -2262,33 +2406,52 @@ ShellRoot {
                 }
             }
 
-            Launcher {
-                id: launcherPanel
-                shellRoot: root
+            Loader {
+                id: launcherLoader
+                anchors.fill: parent
+                active: root.launcherOpen
+                sourceComponent: Component { Launcher { shellRoot: root } }
+                onLoaded: item.focusPanel()
             }
 
-            WallpaperPicker {
-                id: wallpaperPanel
-                shellRoot: root
+            Loader {
+                id: wallpaperLoader
+                anchors.fill: parent
+                active: root.wallpaperPickerOpen
+                sourceComponent: Component { WallpaperPicker { shellRoot: root } }
+                onLoaded: item.focusPanel()
             }
 
-            PowerMenu {
-                id: powerPanel
-                shellRoot: root
+            Loader {
+                id: powerLoader
+                anchors.fill: parent
+                active: root.powerOpen
+                sourceComponent: Component { PowerMenu { shellRoot: root } }
+                onLoaded: item.focusPanel()
             }
 
-            KeybindsPanel {
-                shellRoot: root
+            Loader {
+                id: keybindsLoader
+                anchors.fill: parent
+                active: root.keybindsOpen
+                sourceComponent: Component { KeybindsPanel { shellRoot: root } }
+                onLoaded: item.focusPanel()
             }
 
-            PolkitPrompt {
-                id: polkitPanel
-                shellRoot: root
+            Loader {
+                id: polkitLoader
+                anchors.fill: parent
+                active: root.polkitOpen
+                sourceComponent: Component { PolkitPrompt { shellRoot: root } }
+                onLoaded: item.focusPanel()
             }
 
-            SettingsPanel {
-                id: settingsPanel
-                shellRoot: root
+            Loader {
+                id: settingsLoader
+                anchors.fill: parent
+                active: root.settingsOpen
+                sourceComponent: Component { SettingsPanel { shellRoot: root } }
+                onLoaded: item.focusPanel()
             }
         }
     }
