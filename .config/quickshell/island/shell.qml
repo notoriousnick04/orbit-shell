@@ -1913,7 +1913,7 @@ ShellRoot {
                                         height: 44
 
                                         Row {
-                                            anchors.left: parent.left
+                                            anchors.horizontalCenter: parent.horizontalCenter
                                             anchors.verticalCenter: parent.verticalCenter
                                             spacing: 10
 
@@ -1982,35 +1982,6 @@ ShellRoot {
                                                     enabled: root.activePlayer && root.activePlayer.canGoNext
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next()
-                                                }
-                                            }
-                                        }
-
-                                        // Live equalizer
-                                        Row {
-                                            anchors.right: parent.right
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            spacing: 3
-                                            height: 20
-                                            opacity: root.mediaPlaying ? 0.9 : 0.3
-                                            Repeater {
-                                                model: [0, 1, 2, 3, 4]
-                                                delegate: Item {
-                                                    required property int modelData
-                                                    width: 3; height: 20
-                                                    Rectangle {
-                                                        width: 3
-                                                        radius: 1.5
-                                                        color: root.cAccent
-                                                        anchors.bottom: parent.bottom
-                                                        height: 5
-                                                        SequentialAnimation on height {
-                                                            loops: Animation.Infinite
-                                                            running: root.mediaPlaying && root.hoverExpanded && !root.panelOpen
-                                                            NumberAnimation { to: 15 + (modelData % 3) * 2; duration: 280 + modelData * 55; easing.type: Easing.InOutQuad }
-                                                            NumberAnimation { to: 5 + (modelData % 2) * 2; duration: 240 + modelData * 45; easing.type: Easing.InOutQuad }
-                                                        }
-                                                    }
                                                 }
                                             }
                                         }
