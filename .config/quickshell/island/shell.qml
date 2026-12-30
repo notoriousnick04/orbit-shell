@@ -1593,25 +1593,16 @@ ShellRoot {
                                 opacity: reveal
                                 spacing: 6
 
-                                Item {
-                                    width: root.ringSize; height: root.ringSize
-                                    Canvas {
-                                        id: batteryRing
-                                        anchors.fill: parent
-                                        antialiasing: true
-                                        onPaint: {
-                                            var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
-                                            ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var pct = Math.max(0, Math.min(100, detailsRow.batteryPercent)) / 100 * detailsRow.reveal;
-                                            var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
-                                            ctx.strokeStyle = detailsRow.batteryColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
-                                        }
-                                        Component.onCompleted: requestPaint()
-                                    }
-                                    Connections { target: detailsRow; function onBatteryPercentChanged() { batteryRing.requestPaint() } function onBatteryColorChanged() { batteryRing.requestPaint() } function onRevealChanged() { batteryRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: detailsRow.batteryPercent; color: root.cText; font.pixelSize: 8; font.family: "JetBrainsMono Nerd Font"; font.bold: true }
+                                Ring {
+                                    size: root.ringSize
+                                    thickness: 3
+                                    trackColor: root.cBorderHex
+                                    color: detailsRow.batteryColor
+                                    value: Math.max(0, Math.min(100, detailsRow.batteryPercent)) / 100 * detailsRow.reveal
+                                    centerText: String(detailsRow.batteryPercent)
+                                    centerSize: 8
+                                    centerBold: true
+                                    centerColor: root.cText
                                 }
                                 Text { text: "BAT"; color: root.cTextMuted; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; anchors.verticalCenter: parent.verticalCenter }
                             }
@@ -1625,26 +1616,15 @@ ShellRoot {
                                 opacity: reveal
                                 spacing: 6
 
-                                Item {
-                                    width: root.ringSize; height: root.ringSize
-                                    Canvas {
-                                        id: volumeRing
-                                        anchors.fill: parent
-                                        antialiasing: true
-                                        onPaint: {
-                                            var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
-                                            ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var pct = Math.max(0, Math.min(150, volumeRow.volumePercent)) / 150 * volumeRow.reveal;
-                                            var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
-                                            ctx.strokeStyle = volumeRow.volumeColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
-                                        }
-                                        Component.onCompleted: requestPaint()
-                                    }
-                                    Connections { target: volumeRow; function onVolumePercentChanged() { volumeRing.requestPaint() } function onVolumeColorChanged() { volumeRing.requestPaint() } function onRevealChanged() { volumeRing.requestPaint() } }
-                                    Connections { target: root; function onVolumeTextChanged() { volumeRing.requestPaint() } function onVolumeMutedChanged() { volumeRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: root.volumeIcon; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                Ring {
+                                    size: root.ringSize
+                                    thickness: 3
+                                    trackColor: root.cBorderHex
+                                    color: volumeRow.volumeColor
+                                    value: Math.max(0, Math.min(150, volumeRow.volumePercent)) / 150 * volumeRow.reveal
+                                    centerText: root.volumeIcon
+                                    centerSize: 12
+                                    centerColor: root.cText
                                 }
                             }
 
@@ -1657,26 +1637,15 @@ ShellRoot {
                                 opacity: reveal
                                 spacing: 6
 
-                                Item {
-                                    width: root.ringSize; height: root.ringSize
-                                    Canvas {
-                                        id: brightnessRing
-                                        anchors.fill: parent
-                                        antialiasing: true
-                                        onPaint: {
-                                            var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
-                                            ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var pct = Math.max(0, Math.min(100, root.brightnessValue)) / 100 * brightnessRow.reveal;
-                                            var start = -Math.PI / 2; var end = start + (Math.PI * 2 * pct);
-                                            ctx.strokeStyle = brightnessRow.brightnessColor; ctx.beginPath(); ctx.arc(cx, cy, r, start, end, false); ctx.stroke();
-                                        }
-                                        Component.onCompleted: requestPaint()
-                                    }
-                                    Connections { target: root; function onBrightnessValueChanged() { brightnessRing.requestPaint() } }
-                                    Connections { target: brightnessRow; function onRevealChanged() { brightnessRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: "󰃠"; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                Ring {
+                                    size: root.ringSize
+                                    thickness: 3
+                                    trackColor: root.cBorderHex
+                                    color: brightnessRow.brightnessColor
+                                    value: Math.max(0, Math.min(100, root.brightnessValue)) / 100 * brightnessRow.reveal
+                                    centerText: "󰃠"
+                                    centerSize: 12
+                                    centerColor: root.cText
                                 }
                             }
 
@@ -1690,24 +1659,15 @@ ShellRoot {
                                 opacity: reveal
                                 spacing: 6
 
-                                Item {
-                                    width: root.ringSize; height: root.ringSize
-                                    Canvas {
-                                        id: wifiRing
-                                        anchors.fill: parent
-                                        antialiasing: true
-                                        onPaint: {
-                                            var ctx = getContext("2d"); ctx.reset();
-                                            var cx = width / 2, cy = height / 2, r = 12, lw = 3;
-                                            ctx.lineWidth = lw; ctx.lineCap = "round";
-                                            ctx.strokeStyle = root.cBorderHex; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2, false); ctx.stroke();
-                                            var end = -Math.PI / 2 + Math.PI * 2 * wifiRow.reveal;
-                                            ctx.strokeStyle = wifiRow.wifiColor; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, end, false); ctx.stroke();
-                                        }
-                                        Component.onCompleted: requestPaint()
-                                    }
-                                    Connections { target: wifiRow; function onWifiColorChanged() { wifiRing.requestPaint() } function onRevealChanged() { wifiRing.requestPaint() } }
-                                    Text { anchors.centerIn: parent; text: wifiRow.wifiIcon; color: root.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                                Ring {
+                                    size: root.ringSize
+                                    thickness: 3
+                                    trackColor: root.cBorderHex
+                                    color: wifiRow.wifiColor
+                                    value: wifiRow.reveal
+                                    centerText: wifiRow.wifiIcon
+                                    centerSize: 12
+                                    centerColor: root.cText
                                 }
                             }
                         }

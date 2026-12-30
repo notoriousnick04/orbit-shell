@@ -10,7 +10,7 @@ PanelWindow {
 
     // Deck geometry: one shared set of numbers so the panel, separators, and
     // section stack stay locked together if the height or padding changes.
-    readonly property int panelW: 892
+    readonly property int panelW: 656
     readonly property int panelH: 184
     readonly property int padX: 20
     readonly property int padY: 18
@@ -47,6 +47,7 @@ PanelWindow {
 
     readonly property var en: Qt.locale("en_US")
     readonly property int batteryPct: Math.max(0, Math.min(100, parseInt(shellRoot.batteryText) || 0))
+    readonly property color batteryColor: shellRoot.batteryCharging ? shellRoot.cSuccess : (batteryPct <= 10 ? shellRoot.cDanger : (batteryPct <= 20 ? shellRoot.cWarn : shellRoot.cSuccess))
     readonly property real dayFraction: {
         var d = clock.date
         return Math.max(0, Math.min(1, (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400))
@@ -57,43 +58,6 @@ PanelWindow {
             peak = Math.max(peak, netHistory[i][0], netHistory[i][1])
         }
         return peak
-    }
-    readonly property string artSource: {
-        var p = shellRoot.activePlayer
-        return p && p.trackArtUrl ? String(p.trackArtUrl) : ""
-    }
-    readonly property string mediaHeader: {
-        var p = shellRoot.activePlayer
-        return p && p.identity ? String(p.identity) : "media"
-    }
-    readonly property string mediaTitleText: {
-        if (!shellRoot.mediaActive) return "Nothing playing"
-        return shellRoot.mediaTitle !== "" ? String(shellRoot.mediaTitle) : "Untitled"
-    }
-    readonly property string mediaArtistText: {
-        if (!shellRoot.mediaActive) return "no active player"
-        return shellRoot.mediaArtist !== "" ? String(shellRoot.mediaArtist) : "Unknown artist"
-    }
-
-    // MPRIS position is not reactive in Quickshell; poll it once per second while
-    // the deck is mounted, and keep a local copy for the seek bar and time labels.
-    property real mediaPos: 0
-    readonly property real mediaDur: shellRoot.mediaLength
-    readonly property real mediaFrac: mediaDur > 0 ? Math.max(0, Math.min(1, mediaPos / mediaDur)) : 0
-
-    function syncMediaPos() {
-        if (!shellRoot.mediaActive) {
-            mediaPos = 0
-            return
-        }
-        var p = shellRoot.activePlayer
-        if (!p) {
-            mediaPos = 0
-            return
-        }
-        var raw = Number(p.position) || 0
-        if (raw < 0) raw = 0
-        mediaPos = mediaDur > 0 ? Math.min(raw, mediaDur) : raw
     }
 
     SystemClock {
@@ -295,31 +259,18 @@ PanelWindow {
         onTriggered: if (!shellRoot.deckOpen) shellRoot.finishDeckClose()
     }
 
-    Timer {
-        id: mediaPosTimer
-        interval: 1000
-        repeat: true
-        running: shellRoot.deckOpen && shellRoot.mediaActive
-        triggeredOnStart: true
-        onTriggered: win.syncMediaPos()
-    }
-
     Connections {
         target: shellRoot
         function onDeckOpenChanged() {
             if (shellRoot.deckOpen) {
                 closeTimer.stop()
                 win.reveal = 1
-                win.syncMediaPos()
                 stage.forceActiveFocus()
             } else {
                 win.reveal = 0
                 closeTimer.restart()
             }
         }
-        function onActivePlayerChanged() { win.syncMediaPos() }
-        function onMediaPlayingChanged() { win.syncMediaPos() }
-        function onMediaTitleChanged() { win.syncMediaPos() }
     }
 
     Component.onCompleted: {
@@ -438,17 +389,13 @@ PanelWindow {
                         color: shellRoot.cTextDim
                     }
 
-                    BarSeg {
-                        id: dayBar
+                    CapsuleBar {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: metaRow.top
                         anchors.bottomMargin: 16
                         height: 5
-                        bars: 24
-                        f: win.dayFraction
-                        onColor: shellRoot.cAccent
-                        offColor: Qt.rgba(1, 1, 1, 0.14)
+                        value: win.dayFraction
                     }
 
                     Item {
@@ -514,35 +461,29 @@ PanelWindow {
                         id: gaugeRow
                         anchors.top: parent.top
                         anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 12
+                        spacing: 8
 
                         RingGauge {
-                            width: 72
                             value: win.cpuLoad
+                            color: shellRoot.cAccent
                             label: "cpu · " + (win.cpuTemp > 0 ? Math.round(win.cpuTemp) + "°" : "--°")
-                            onColor: shellRoot.cAccent
-                            offColor: Qt.rgba(1, 1, 1, 0.14)
                         }
                         RingGauge {
-                            width: 72
                             value: win.memFrac
+                            color: shellRoot.cAccent
                             label: "mem · " + win.memUsedGiB.toFixed(1) + "g"
-                            onColor: shellRoot.cAccent
-                            offColor: Qt.rgba(1, 1, 1, 0.14)
                         }
                         RingGauge {
-                            width: 72
                             value: win.batteryPct / 100
+                            color: win.batteryColor
                             label: shellRoot.hasBattery ? "bat · " + win.batteryPct + "%" : "bat · --"
-                            onColor: shellRoot.cAccent
-                            offColor: Qt.rgba(1, 1, 1, 0.14)
                         }
                     }
 
                     Item {
                         id: systemLower
                         anchors.top: gaugeRow.bottom
-                        anchors.topMargin: 6
+                        anchors.topMargin: 7
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
@@ -551,8 +492,8 @@ PanelWindow {
                             id: procBlock
                             anchors.left: parent.left
                             anchors.top: parent.top
+                            anchors.bottom: parent.bottom
                             width: 132
-                            height: 63
 
                             Label {
                                 id: procHead
@@ -564,20 +505,19 @@ PanelWindow {
 
                             Column {
                                 anchors.top: procHead.bottom
-                                anchors.topMargin: 3
+                                anchors.topMargin: 4
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                spacing: 2
+                                spacing: 3
 
                                 Repeater {
                                     model: win.procs.length > 0 ? win.procs : [{ name: "—", pct: 0 }, { name: "—", pct: 0 }, { name: "—", pct: 0 }]
 
                                     Row {
-                                        id: procRow
                                         required property var modelData
                                         required property int index
                                         width: procBlock.width
-                                        height: 13
+                                        height: 14
                                         spacing: 4
 
                                         Label {
@@ -600,15 +540,11 @@ PanelWindow {
                                             font.capitalization: Font.MixedCase
                                             font.letterSpacing: 0
                                         }
-                                        BarSeg {
+                                        CapsuleBar {
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: 30
                                             height: 4
-                                            bars: 6
-                                            f: Math.max(0, Math.min(1, modelData.pct / 100))
-                                            onColor: shellRoot.cAccent
-                                            offColor: Qt.rgba(1, 1, 1, 0.12)
-                                            spacing: 2
+                                            value: Math.max(0, Math.min(1, modelData.pct / 100))
                                         }
                                     }
                                 }
@@ -619,8 +555,8 @@ PanelWindow {
                             id: coreBlock
                             anchors.right: parent.right
                             anchors.top: parent.top
+                            anchors.bottom: parent.bottom
                             width: 96
-                            height: 63
 
                             Label {
                                 id: coreHead
@@ -636,39 +572,13 @@ PanelWindow {
                                 px: 8.5
                             }
 
-                            Row {
-                                id: coreGrid
-                                width: parent.width
-                                readonly property int n: win.coreLoads.length > 0 ? win.coreLoads.length : 12
-                                readonly property real d: Math.min(7, (width - (n - 1) * spacing) / Math.max(1, n))
+                            CoreGraph {
                                 anchors.top: coreHead.bottom
-                                anchors.topMargin: 3
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                spacing: 2
-
-                                Repeater {
-                                    model: coreGrid.n
-
-                                    Column {
-                                        id: coreCol
-                                        required property int index
-                                        readonly property int lvl: Math.round(1 + 5 * (win.coreLoads[coreCol.index] ?? 0))
-                                        spacing: 2
-
-                                        Repeater {
-                                            model: 6
-
-                                            Rectangle {
-                                                required property int index
-                                                readonly property int up: 6 - index
-                                                width: coreGrid.d
-                                                height: coreGrid.d
-                                                radius: coreGrid.d / 2
-                                                color: up > coreCol.lvl ? Qt.rgba(1, 1, 1, 0.12) : (up === coreCol.lvl ? shellRoot.cText : shellRoot.cTextMuted)
-                                            }
-                                        }
-                                    }
-                                }
+                                anchors.topMargin: 5
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                loads: win.coreLoads
                             }
                         }
                     }
@@ -678,7 +588,7 @@ PanelWindow {
 
                 // ----------------------------------------------------- NETWORK
                 Item {
-                    width: 156
+                    width: 160
                     height: win.innerH
 
                     Label {
@@ -696,274 +606,24 @@ PanelWindow {
                         anchors.top: netHead.bottom
                         anchors.topMargin: 5
                         width: parent.width
-                        icon: "\u{F0045}"
+                        tag: "rx"
                         bytes: win.netRx
                     }
                     SpeedRow {
                         id: upRow
                         anchors.top: downRow.bottom
                         width: parent.width
-                        icon: "\u{F005D}"
+                        tag: "tx"
                         bytes: win.netTx
                     }
 
-                    Row {
-                        id: netHist
-                        readonly property real d: (width - 19 * spacing) / 20
+                    NetGraph {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        spacing: 2
-                        height: 8 * d + 7 * 2
-
-                        Repeater {
-                            model: 20
-
-                            Column {
-                                id: netCol
-                                required property int index
-                                readonly property var pair: win.netHistory[index - 20 + win.netHistory.length] ?? [0, 0]
-                                readonly property int rxLvl: pair[0] > 0 ? Math.min(4, Math.max(1, Math.ceil(4 * pair[0] / win.netPeak))) : 0
-                                readonly property int txLvl: pair[1] > 0 ? Math.min(4, Math.max(1, Math.ceil(4 * pair[1] / win.netPeak))) : 0
-                                spacing: 2
-
-                                Repeater {
-                                    model: 8
-
-                                    Rectangle {
-                                        required property int index
-                                        readonly property bool tx: index >= 4
-                                        readonly property int level: tx ? index - 3 : 4 - index
-                                        readonly property bool lit: level <= (tx ? netCol.txLvl : netCol.rxLvl)
-                                        width: netHist.d
-                                        height: netHist.d
-                                        radius: netHist.d / 2
-                                        color: lit ? (tx ? shellRoot.cTextDim : shellRoot.cAccent) : Qt.rgba(1, 1, 1, 0.11)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                VSep {}
-
-                // ------------------------------------------------------- MEDIA
-                Item {
-                    width: 212
-                    height: win.innerH
-
-                    Label {
-                        id: mediaHead
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        elide: Text.ElideRight
-                        text: win.mediaHeader
-                        px: 9.5
-                    }
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: mediaHead.verticalCenter
-                        width: 4
-                        height: 4
-                        radius: 2
-                        color: shellRoot.mediaPlaying ? shellRoot.cAccent : shellRoot.cTextFaint
-                    }
-
-                    Row {
-                        id: artRow
-                        anchors.top: mediaHead.bottom
-                        anchors.topMargin: 6
-                        anchors.left: parent.left
-                        width: parent.width
-                        spacing: 10
-
-                        Rectangle {
-                            id: artFrame
-                            width: 64
-                            height: 64
-                            radius: 16
-                            color: shellRoot.cSurfaceInset
-                            border.width: 1
-                            border.color: shellRoot.cBorder
-                            clip: false
-
-                            Text {
-                                anchors.centerIn: parent
-                                visible: artImage.status !== Image.Ready
-                                text: "󰝚"
-                                color: shellRoot.cAccent
-                                font.family: win.mono
-                                font.pixelSize: 24
-                            }
-                            Item {
-                                id: artClip
-                                anchors.fill: parent
-                                anchors.margins: 4
-                                visible: false
-
-                                Image {
-                                    id: artImage
-                                    anchors.fill: parent
-                                    source: win.artSource
-                                    sourceSize: Qt.size(168, 168)
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    cache: true
-                                    smooth: true
-                                }
-                            }
-                            Rectangle {
-                                id: artMask
-                                anchors.fill: artClip
-                                radius: 12
-                                color: "black"
-                                visible: false
-                                layer.enabled: true
-                            }
-                            MultiEffect {
-                                anchors.fill: artClip
-                                source: artImage
-                                maskEnabled: true
-                                maskSource: artMask
-                                visible: artImage.status === Image.Ready
-                            }
-                        }
-
-                        Item {
-                            width: 138
-                            height: 64
-
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                spacing: 3
-
-                                Text {
-                                    width: parent.width
-                                    text: win.mediaTitleText
-                                    color: shellRoot.mediaActive ? shellRoot.cText : shellRoot.cTextMuted
-                                    font.family: win.mono
-                                    font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
-                                }
-                                Text {
-                                    width: parent.width
-                                    text: win.mediaArtistText
-                                    color: shellRoot.cTextMuted
-                                    font.family: win.mono
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
-                                }
-                            }
-                        }
-                    }
-
-                    Item {
-                        id: progress
-                        anchors.top: artRow.bottom
-                        anchors.topMargin: 8
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        height: 6
-
-                        BarSeg {
-                            anchors.fill: parent
-                            bars: 24
-                            f: win.mediaFrac
-                            onColor: shellRoot.cAccent
-                            offColor: Qt.rgba(1, 1, 1, 0.14)
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !!shellRoot.activePlayer && shellRoot.activePlayer.canSeek && win.mediaDur > 0
-                            onClicked: function(mouse) {
-                                var f = Math.max(0, Math.min(1, mouse.x / width))
-                                shellRoot.seekMediaTo(f)
-                                win.mediaPos = f * win.mediaDur
-                                mediaPosTimer.restart()
-                            }
-                        }
-                    }
-
-                    Item {
-                        id: timeRow
-                        anchors.top: progress.bottom
-                        anchors.topMargin: 4
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        height: 12
-
-                        Label {
-                            anchors.left: parent.left
-                            anchors.baseline: parent.bottom
-                            text: shellRoot.activePlayer ? shellRoot.mediaTime(win.mediaPos) : "0:00"
-                            px: 9
-                            color: shellRoot.cTextMuted
-                            font.capitalization: Font.MixedCase
-                            font.letterSpacing: 0
-                        }
-                        Label {
-                            anchors.right: parent.right
-                            anchors.baseline: parent.bottom
-                            visible: win.mediaDur > 0
-                            text: shellRoot.mediaTime(win.mediaDur)
-                            px: 9
-                            color: shellRoot.cTextMuted
-                            font.capitalization: Font.MixedCase
-                            font.letterSpacing: 0
-                        }
-                    }
-
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        height: 26
-                        spacing: 12
-
-                        TransportButton {
-                            glyph: "󰒮"
-                            iconSize: 15
-                            available: !!shellRoot.activePlayer && shellRoot.activePlayer.canGoPrevious
-                            onTriggered: if (shellRoot.activePlayer && shellRoot.activePlayer.canGoPrevious) shellRoot.activePlayer.previous()
-                        }
-                        Rectangle {
-                            id: playBtn
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 26
-                            height: 26
-                            radius: 13
-                            opacity: playArea.enabled ? 1 : 0.35
-                            color: playArea.containsMouse ? Qt.lighter(shellRoot.cAccent, 1.08) : shellRoot.cAccent
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: shellRoot.mediaPlaying ? "󰏤" : "󰐊"
-                                color: shellRoot.cOnAccent
-                                font.family: win.mono
-                                font.pixelSize: 12
-                            }
-                            MouseArea {
-                                id: playArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: !!shellRoot.activePlayer && shellRoot.activePlayer.canTogglePlaying
-                                onClicked: if (shellRoot.activePlayer && shellRoot.activePlayer.canTogglePlaying) shellRoot.activePlayer.togglePlaying()
-                            }
-                        }
-                        TransportButton {
-                            glyph: "󰒭"
-                            iconSize: 15
-                            available: !!shellRoot.activePlayer && shellRoot.activePlayer.canGoNext
-                            onTriggered: if (shellRoot.activePlayer && shellRoot.activePlayer.canGoNext) shellRoot.activePlayer.next()
-                        }
+                        height: 60
+                        history: win.netHistory
+                        peak: win.netPeak
                     }
                 }
             }
@@ -1001,77 +661,54 @@ PanelWindow {
         }
     }
 
-    component BarSeg: Row {
-        id: seg
-        property int bars: 24
-        property real f: 0
-        property color onColor: win.shellRoot.cAccent
-        property color offColor: Qt.rgba(1, 1, 1, 0.14)
-        readonly property int lit: Math.round(bars * Math.max(0, Math.min(1, f)))
-        spacing: seg.barSpacing
-        property real barSpacing: 3
+    // Continuous capsule meter, matching the island scrubber (rounded track +
+    // accent fill). Replaces the old segmented dot bars everywhere in the Deck.
+    component CapsuleBar: Item {
+        id: meter
+        property real value: 0
+        property color trackColor: Qt.rgba(1, 1, 1, 0.13)
+        property color fillColor: win.shellRoot.cAccent
 
-        Repeater {
-            model: seg.bars
-
-            Rectangle {
-                required property int index
-                width: (seg.width - (seg.bars - 1) * seg.barSpacing) / Math.max(1, seg.bars)
-                height: seg.height
-                radius: Math.min(width, height) / 2
-                color: index < seg.lit ? seg.onColor : seg.offColor
-            }
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: meter.trackColor
+        }
+        Rectangle {
+            width: meter.value <= 0 ? 0 : Math.max(meter.height, Math.min(1, meter.value) * parent.width)
+            height: parent.height
+            radius: height / 2
+            color: meter.fillColor
         }
     }
 
     component RingGauge: Column {
         id: gauge
         property real value: 0
-        property real dotSize: 3.3
-        property color onColor: win.shellRoot.cAccent
-        property color offColor: Qt.rgba(1, 1, 1, 0.14)
+        property color color: win.shellRoot.cAccent
         property string label: ""
+        width: 68
         spacing: 4
 
-        Item {
-            width: 62
-            height: 62
+        Ring {
             anchors.horizontalCenter: parent.horizontalCenter
-
-            Repeater {
-                model: 28
-
-                Rectangle {
-                    required property int index
-                    readonly property real angle: index / 28 * Math.PI * 2 - Math.PI / 2
-                    readonly property real k: Math.max(0, Math.min(1, gauge.value * 28 - index))
-                    x: 31 + Math.cos(angle) * 26.5 - width / 2
-                    y: 31 + Math.sin(angle) * 26.5 - height / 2
-                    width: gauge.dotSize
-                    height: gauge.dotSize
-                    radius: width / 2
-                    color: k <= 0 ? gauge.offColor
-                        : k >= 1 ? gauge.onColor
-                        : Qt.rgba(gauge.offColor.r + (gauge.onColor.r - gauge.offColor.r) * k,
-                                  gauge.offColor.g + (gauge.onColor.g - gauge.offColor.g) * k,
-                                  gauge.offColor.b + (gauge.onColor.b - gauge.offColor.b) * k,
-                                  gauge.offColor.a + (gauge.onColor.a - gauge.offColor.a) * k)
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: Math.round(Math.max(0, Math.min(1, gauge.value)) * 100)
-                color: win.shellRoot.cText
-                font.family: win.mono
-                font.pixelSize: 19
-                font.weight: Font.DemiBold
-                textFormat: Text.PlainText
-            }
+            size: 58
+            thickness: 5
+            trackColor: win.shellRoot.cBorderHex
+            color: gauge.color
+            value: gauge.value
+            centerText: String(Math.round(Math.max(0, Math.min(1, gauge.value)) * 100))
+            centerSize: 16
+            centerBold: true
+            centerColor: win.shellRoot.cText
         }
 
         Label {
-            anchors.horizontalCenter: parent.horizontalCenter
+            // Trailing letter-spacing extends the layout box past the ink; nudge
+            // the caption right so it sits optically centred under the ring.
+            x: 1
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
             text: gauge.label
             px: 8.5
         }
@@ -1079,20 +716,17 @@ PanelWindow {
 
     component SpeedRow: Item {
         id: speed
-        property string icon: ""
+        property string tag: ""
         property real bytes: 0
         readonly property var parts: win.rateParts(bytes)
-        width: 156
+        width: 160
         height: 29
 
         Label {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            text: speed.icon
-            px: 13
-            color: win.shellRoot.cTextMuted
-            font.capitalization: Font.MixedCase
-            font.letterSpacing: 0
+            text: speed.tag
+            px: 9
         }
         Text {
             id: speedValue
@@ -1112,35 +746,126 @@ PanelWindow {
             anchors.baseline: speedValue.baseline
             text: speed.parts[1]
             px: 8.5
-            color: win.shellRoot.cTextMuted
         }
     }
 
-    component TransportButton: Item {
-        id: tb
-        property string glyph: ""
-        property real iconSize: 15
-        property bool available: true
-        property bool hovered: area.containsMouse
-        signal triggered()
-        width: 16
-        height: 26
-        enabled: available
-        opacity: available ? 1 : 0.32
+    // Per-core capsule bars in the island equalizer language: thin rounded
+    // columns, accent-to-faded gradient, faint full-height tracks.
+    component CoreGraph: Item {
+        id: coreGraph
+        property var loads: []
+        readonly property int barCount: 12
+        readonly property real gap: 3
+        readonly property real barWidth: (width - (barCount - 1) * gap) / barCount
 
-        Text {
-            anchors.centerIn: parent
-            text: tb.glyph
-            color: tb.hovered ? win.shellRoot.cAccent : win.shellRoot.cText
-            font.family: win.mono
-            font.pixelSize: tb.iconSize
-            textFormat: Text.PlainText
-        }
-        MouseArea {
-            id: area
+        Row {
             anchors.fill: parent
-            hoverEnabled: true
-            onClicked: tb.triggered()
+            spacing: coreGraph.gap
+
+            Repeater {
+                model: coreGraph.barCount
+
+                Item {
+                    id: coreBar
+                    required property int index
+                    readonly property real load: Math.max(0, Math.min(1, coreGraph.loads[index] ?? 0))
+                    width: coreGraph.barWidth
+                    height: coreGraph.height
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: Qt.rgba(1, 1, 1, 0.10)
+                    }
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: coreBar.load > 0 ? Math.max(coreBar.width, coreBar.load * coreGraph.height) : 0
+                        radius: Math.min(width, height) / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: win.shellRoot.cAccent }
+                            GradientStop { position: 1.0; color: Qt.rgba(win.shellRoot.cAccent.r, win.shellRoot.cAccent.g, win.shellRoot.cAccent.b, 0.45) }
+                        }
+                        Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+        }
+    }
+
+    // Mirrored 20-sample network history: rx rises above the centre line in
+    // accent, tx hangs below it in text-dim, both on one shared peak scale.
+    component NetGraph: Item {
+        id: netGraph
+        property var history: []
+        property real peak: 10240
+        readonly property int barCount: 20
+        readonly property real gap: 2
+        readonly property real barWidth: (width - (barCount - 1) * gap) / barCount
+        readonly property real halfHeight: (height - gap) / 2
+
+        Row {
+            anchors.fill: parent
+            spacing: netGraph.gap
+
+            Repeater {
+                model: netGraph.barCount
+
+                Item {
+                    id: netCol
+                    required property int index
+                    readonly property var pair: netGraph.history[index - netGraph.barCount + netGraph.history.length] ?? [0, 0]
+                    readonly property real rxFrac: Math.max(0, Math.min(1, netCol.pair[0] / Math.max(1, netGraph.peak)))
+                    readonly property real txFrac: Math.max(0, Math.min(1, netCol.pair[1] / Math.max(1, netGraph.peak)))
+                    width: netGraph.barWidth
+                    height: netGraph.height
+
+                    Rectangle {
+                        x: 0
+                        y: 0
+                        width: parent.width
+                        height: netGraph.halfHeight
+                        radius: width / 2
+                        color: Qt.rgba(1, 1, 1, 0.08)
+                    }
+                    Rectangle {
+                        x: 0
+                        y: netGraph.halfHeight + netGraph.gap
+                        width: parent.width
+                        height: netGraph.halfHeight
+                        radius: width / 2
+                        color: Qt.rgba(1, 1, 1, 0.08)
+                    }
+
+                    // rx grows up from the centre line; bright at the outer tip.
+                    Rectangle {
+                        x: 0
+                        y: netGraph.halfHeight - height
+                        width: parent.width
+                        height: netCol.rxFrac > 0 ? Math.max(netCol.width, netCol.rxFrac * netGraph.halfHeight) : 0
+                        radius: Math.min(width, height) / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: win.shellRoot.cAccent }
+                            GradientStop { position: 1.0; color: Qt.rgba(win.shellRoot.cAccent.r, win.shellRoot.cAccent.g, win.shellRoot.cAccent.b, 0.45) }
+                        }
+                        Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    }
+                    // tx grows down from the centre line; bright at the outer tip.
+                    Rectangle {
+                        x: 0
+                        y: netGraph.halfHeight + netGraph.gap
+                        width: parent.width
+                        height: netCol.txFrac > 0 ? Math.max(netCol.width, netCol.txFrac * netGraph.halfHeight) : 0
+                        radius: Math.min(width, height) / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: Qt.rgba(win.shellRoot.cTextDim.r, win.shellRoot.cTextDim.g, win.shellRoot.cTextDim.b, 0.45) }
+                            GradientStop { position: 1.0; color: win.shellRoot.cTextDim }
+                        }
+                        Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
         }
     }
 }
