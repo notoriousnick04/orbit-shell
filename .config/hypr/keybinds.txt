@@ -16,6 +16,7 @@ Island / Quickshell
 Windows
   Super + W                  Close window
   Super + F                  Fullscreen
+  Super + Shift + P          Toggle pseudo-tiling
   Super + V                  Toggle floating
   Super + J                  Toggle split
   Super + Arrow Keys         Focus window
@@ -34,5 +35,8 @@ Media / System
   XF86MonBrightnessUp        Brightness up
   XF86MonBrightnessDown      Brightness down
   XF86AudioNext/Play/Pause   Media controls
+  Super + P                  Cycle power profile
+  Super + T                  Toggle touchpad
+  Super + L                  Lock session
   Super + M                  Exit / shutdown menu
   Power Button               Toggle power menu

@@ -11,7 +11,7 @@ PanelWindow {
     // Deck geometry: one shared set of numbers so the panel, separators, and
     // section stack stay locked together if the height or padding changes.
     readonly property int panelW: 656
-    readonly property int panelH: 184
+    readonly property int panelH: 208
     readonly property int padX: 20
     readonly property int padY: 18
     readonly property int innerH: panelH - 2 * padY
@@ -387,6 +387,41 @@ PanelWindow {
                         text: win.en.toString(clock.date, "d MMMM") + " · week " + win.weekNumber(clock.date)
                         px: 9
                         color: shellRoot.cTextDim
+                    }
+
+                    Column {
+                        id: powerBand
+                        anchors.top: dateLine.bottom
+                        anchors.topMargin: 7
+                        anchors.left: parent.left
+                        spacing: 2
+
+                        Row {
+                            spacing: 5
+                            Rectangle {
+                                width: 5
+                                height: 5
+                                radius: 2.5
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: shellRoot.powerOverride ? shellRoot.cWarn : shellRoot.cAccent
+                            }
+                            Text {
+                                text: shellRoot.powerProfileLabel + " · " + shellRoot.powerWatts.toFixed(1) + " W"
+                                color: shellRoot.cText
+                                font.family: win.mono
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                textFormat: Text.PlainText
+                            }
+                        }
+                        Text {
+                            text: "fan " + (shellRoot.fanPath !== "" ? shellRoot.fanRpm + " rpm" : "-- rpm")
+                                  + " · " + (win.cpuTemp > 0 ? Math.round(win.cpuTemp) + " °C" : "-- °C")
+                            color: shellRoot.cTextDim
+                            font.family: win.mono
+                            font.pixelSize: 10
+                            textFormat: Text.PlainText
+                        }
                     }
 
                     CapsuleBar {

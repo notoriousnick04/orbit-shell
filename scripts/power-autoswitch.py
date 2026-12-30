@@ -6,16 +6,20 @@ balanced     on battery at 20% or above
 power-saver  on battery below 20%
 
 Started from Hyprland's autostart. --once applies a single pass and exits.
+--cycle steps the profile manually and holds it until the next plug/unplug.
+--status prints the live profile, override, AC state, charge and draw as JSON.
 """
 from __future__ import annotations
 
 import argparse
 import fcntl
+import json
 import os
 import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 LOW_BATTERY_PERCENT = 20
@@ -26,6 +30,7 @@ CHARGING_STATES = {"Charging", "Full"}
 PROFILE_FOR_AC = "performance"
 PROFILE_FOR_BATTERY = "balanced"
 PROFILE_FOR_LOW_BATTERY = "power-saver"
+PROFILE_CYCLE = ("power-saver", "balanced", "performance")
 
 
 def read_text(path: Path) -> str | None:
@@ -108,6 +113,34 @@ def read_line_power(sysfs: Path) -> bool | None:
     return online if found else None
 
 
+def external_power(sysfs: Path) -> bool:
+    line_online = read_line_power(sysfs)
+    if line_online is not None:
+        return line_online
+    _, statuses = read_battery(sysfs)
+    return bool(statuses & CHARGING_STATES)
+
+
+def power_watts(sysfs: Path) -> float | None:
+    """Current battery draw or charge in watts, summed across batteries."""
+    total_uw = 0
+    found = False
+    for battery in battery_entries(sysfs):
+        power_now = read_int(battery / "power_now")
+        if power_now is None:
+            current_now = read_int(battery / "current_now")
+            voltage_now = read_int(battery / "voltage_now")
+            if current_now is not None and voltage_now is not None:
+                power_now = current_now * voltage_now // 1000000
+        if power_now is None:
+            continue
+        found = True
+        total_uw += power_now
+    if not found:
+        return None
+    return round(total_uw / 1_000_000.0, 1)
+
+
 def choose_profile(sysfs: Path) -> str | None:
     capacity, statuses = read_battery(sysfs)
     if capacity is None:
@@ -149,6 +182,74 @@ def set_profile(profile: str) -> str | None:
     return error
 
 
+def default_state_dir() -> Path:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/orbit-power-autoswitch-{os.getuid()}"
+    return Path(runtime_dir)
+
+
+def override_path(state_dir: Path) -> Path:
+    return state_dir / "orbit-power-override.json"
+
+
+def status_path(state_dir: Path) -> Path:
+    return state_dir / "orbit-power-status.json"
+
+
+def write_json_atomic(path: Path, data: object) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="ascii")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+def read_json(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="ascii"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def read_override(state_dir: Path) -> dict | None:
+    data = read_json(override_path(state_dir))
+    if not data or data.get("profile") not in PROFILE_CYCLE:
+        return None
+    if not isinstance(data.get("ac"), bool):
+        return None
+    return data
+
+
+def write_override(state_dir: Path, profile: str, ac: bool) -> None:
+    write_json_atomic(override_path(state_dir), {"profile": profile, "ac": ac})
+
+
+def clear_override(state_dir: Path) -> None:
+    try:
+        override_path(state_dir).unlink()
+    except OSError:
+        pass
+
+
+def build_status(sysfs: Path, state_dir: Path, override: dict | None, profile: str | None) -> dict:
+    capacity, statuses = read_battery(sysfs)
+    return {
+        "profile": profile,
+        "override": override["profile"] if override else None,
+        "ac": external_power(sysfs),
+        "capacity": None if capacity is None else int(round(capacity)),
+        "watts": power_watts(sysfs),
+        "charging": bool(statuses & CHARGING_STATES),
+        "updated": int(time.time()),
+    }
+
+
+def write_status(sysfs: Path, state_dir: Path, override: dict | None, profile: str | None) -> None:
+    write_json_atomic(status_path(state_dir), build_status(sysfs, state_dir, override, profile))
+
+
 def apply_once(sysfs: Path, dry_run: bool) -> int:
     target = choose_profile(sysfs)
     if target is None:
@@ -171,9 +272,49 @@ def apply_once(sysfs: Path, dry_run: bool) -> int:
     return 0
 
 
-def run_daemon(sysfs: Path, lock_path: Path) -> int:
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    lock_file = open(lock_path, "w")
+def cycle_profile(sysfs: Path, state_dir: Path) -> int:
+    current, error = get_profile()
+    if error is not None:
+        print(f"power-autoswitch: {error}", file=sys.stderr)
+        return 1
+    ac = external_power(sysfs)
+    override = read_override(state_dir)
+    base = current
+    if override and override["ac"] == ac:
+        base = override["profile"]
+    try:
+        index = PROFILE_CYCLE.index(base)
+    except ValueError:
+        index = -1
+    target = PROFILE_CYCLE[(index + 1) % len(PROFILE_CYCLE)]
+    previous = read_json(override_path(state_dir))
+    write_override(state_dir, target, ac)
+    error = set_profile(target)
+    if error is not None:
+        if previous is not None:
+            write_json_atomic(override_path(state_dir), previous)
+        else:
+            clear_override(state_dir)
+        print(f"power-autoswitch: {error}", file=sys.stderr)
+        return 1
+    write_status(sysfs, state_dir, {"profile": target, "ac": ac}, target)
+    print(target)
+    return 0
+
+
+def status_command(sysfs: Path, state_dir: Path) -> int:
+    profile, error = get_profile()
+    if error is not None:
+        print(f"power-autoswitch: {error}", file=sys.stderr)
+    override = read_override(state_dir)
+    payload = build_status(sysfs, state_dir, override, profile)
+    print(json.dumps(payload, separators=(",", ":")))
+    return 0 if error is None else 1
+
+
+def run_daemon(sysfs: Path, state_dir: Path) -> int:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    lock_file = open(state_dir / "orbit-power-autoswitch.lock", "w")
     try:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -191,8 +332,15 @@ def run_daemon(sysfs: Path, lock_path: Path) -> int:
     signal.signal(signal.SIGINT, request_stop)
 
     last_error: str | None = None
+    last_profile: str | None = None
     while not stop.is_set():
-        target = choose_profile(sysfs)
+        ac = external_power(sysfs)
+        override = read_override(state_dir)
+        if override is not None and override["ac"] != ac:
+            clear_override(state_dir)
+            override = None
+            print("power-autoswitch: manual override cleared (power source changed)", flush=True)
+        target = override["profile"] if override else choose_profile(sysfs)
         if target is not None:
             current, error = get_profile()
             if error is not None:
@@ -207,11 +355,19 @@ def run_daemon(sysfs: Path, lock_path: Path) -> int:
                         last_error = error
                 else:
                     print(f"power-autoswitch: {current} -> {target}", flush=True)
+                    current = target
                     last_error = None
             else:
                 last_error = None
+            if current is not None:
+                last_profile = current
+        write_status(sysfs, state_dir, override, last_profile)
         stop.wait(POLL_SECONDS)
 
+    try:
+        status_path(state_dir).unlink()
+    except OSError:
+        pass
     lock_file.close()
     return 0
 
@@ -220,11 +376,16 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Sync power-profiles-daemon with AC and battery state.")
     parser.add_argument("--once", action="store_true", help="apply the rule once and exit")
     parser.add_argument("--dry-run", action="store_true", help="with --once, print the target without applying it")
+    parser.add_argument("--cycle", action="store_true", help="cycle profile and hold it until the power source changes")
+    parser.add_argument("--status", action="store_true", help="print live profile, override, AC, charge and draw as JSON")
     parser.add_argument("--sysfs", type=Path, default=DEFAULT_SYSFS, help="power supply sysfs directory (default: /sys/class/power_supply)")
+    parser.add_argument("--state-dir", type=Path, default=default_state_dir(), help="directory for override and status files")
     parser.add_argument("--lock-file", type=Path, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.dry_run and not args.once:
         parser.error("--dry-run requires --once")
+    if sum((bool(args.once), bool(args.cycle), bool(args.status))) > 1:
+        parser.error("--once, --cycle and --status are mutually exclusive")
     return args
 
 
@@ -233,11 +394,16 @@ def main(argv: list[str] | None = None) -> int:
     if not args.sysfs.is_dir():
         print(f"power-autoswitch: missing sysfs directory: {args.sysfs}", file=sys.stderr)
         return 2
+    state_dir = args.state_dir
     if args.once:
         return apply_once(args.sysfs, args.dry_run)
-    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/orbit-power-autoswitch-{os.getuid()}"
-    lock_path = args.lock_file or Path(runtime_dir) / "orbit-power-autoswitch.lock"
-    return run_daemon(args.sysfs, lock_path)
+    if args.cycle:
+        return cycle_profile(args.sysfs, state_dir)
+    if args.status:
+        return status_command(args.sysfs, state_dir)
+    if args.lock_file is not None:
+        state_dir = args.lock_file.parent
+    return run_daemon(args.sysfs, state_dir)
 
 
 if __name__ == "__main__":

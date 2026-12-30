@@ -78,6 +78,19 @@ install_power_autoswitch() {
   link_helper "$REPO_DIR/scripts/power-autoswitch.py" "$CONFIG_DIR/quickshell/power-autoswitch.py"
 }
 
+install_battery_care() {
+  link_helper "$REPO_DIR/scripts/battery-care.py" "$CONFIG_DIR/quickshell/battery-care.py"
+}
+
+install_touchpad() {
+  link_helper "$REPO_DIR/scripts/touchpad.py" "$CONFIG_DIR/quickshell/touchpad.py"
+}
+
+install_night_light() {
+  link_helper "$REPO_DIR/scripts/night-light.py" "$CONFIG_DIR/quickshell/night-light.py"
+  link_helper "$REPO_DIR/scripts/night-light.glsl" "$CONFIG_DIR/quickshell/night-light.glsl"
+}
+
 install_sddm_theme() {
   local script="$REPO_DIR/sddm/install.sh"
 
@@ -162,6 +175,9 @@ do_install() {
   install_sddm_sync
   install_theme_sync
   install_power_autoswitch
+  install_battery_care
+  install_touchpad
+  install_night_light
   install_sddm_theme
 
   ok "Install complete."
@@ -193,6 +209,9 @@ do_update() {
   install_sddm_sync
   install_theme_sync
   install_power_autoswitch
+  install_battery_care
+  install_touchpad
+  install_night_light
   install_sddm_theme
 
   ok "Update complete."
@@ -273,11 +292,14 @@ do_uninstall() {
     ok "Removed symlink: $theme_link"
   fi
 
-  local power_link="$CONFIG_DIR/quickshell/power-autoswitch.py"
-  if [ -L "$power_link" ] && [ "$(readlink -f "$power_link")" = "$(readlink -f "$REPO_DIR/scripts/power-autoswitch.py")" ]; then
-    rm "$power_link"
-    ok "Removed symlink: $power_link"
-  fi
+  local helper
+  for helper in power-autoswitch.py battery-care.py touchpad.py night-light.py night-light.glsl; do
+    local helper_link="$CONFIG_DIR/quickshell/$helper"
+    if [ -L "$helper_link" ] && [ "$(readlink -f "$helper_link")" = "$(readlink -f "$REPO_DIR/scripts/$helper")" ]; then
+      rm "$helper_link"
+      ok "Removed symlink: $helper_link"
+    fi
+  done
 
   ok "Uninstall complete."
   if [ -d /usr/share/sddm/themes/orbit ]; then

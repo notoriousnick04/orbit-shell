@@ -17,6 +17,9 @@ hl.monitor({
 hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell -c island")
     hl.exec_cmd("python3 \"$HOME/.config/quickshell/power-autoswitch.py\"")
+    hl.exec_cmd("python3 \"$HOME/.config/quickshell/battery-care.py\" --apply")
+    hl.exec_cmd("python3 \"$HOME/.config/quickshell/touchpad.py\"")
+    hl.exec_cmd("python3 \"$HOME/.config/quickshell/night-light.py\"")
 end)
 
 -------------------------------
@@ -152,6 +155,11 @@ hl.device({
     sensitivity = -0.5,
 })
 
+-- Runtime device state persisted by touchpad.py (reloaded after config parse).
+pcall(dofile, os.getenv("HOME") .. "/.config/quickshell/touchpad.lua")
+-- Last applied night-light shader, so a reload does not flash cold.
+pcall(dofile, os.getenv("HOME") .. "/.config/quickshell/night-light.lua")
+
 ---------------------
 ---- KEYBINDINGS ----
 ---------------------
@@ -174,7 +182,10 @@ hl.bind(mainMod .. " + W",              hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen())
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs -c island ipc call island cyclePowerProfile"))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo())
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("qs -c island ipc call island toggleTouchpad"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("qs -c island ipc call island lockSession"))
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 
 -- Focus

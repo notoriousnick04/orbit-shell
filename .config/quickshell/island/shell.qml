@@ -7,6 +7,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Polkit
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import Quickshell.Services.Pam
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -20,6 +21,11 @@ ShellRoot {
     readonly property string sddmSyncScript: configHome + "/quickshell/update-background.sh"
     readonly property string toggleSudoScript: configHome + "/quickshell/toggle-sudo.sh"
     readonly property string themeSyncScript: configHome + "/quickshell/theme-sync.sh"
+    readonly property string powerScript: configHome + "/quickshell/power-autoswitch.py"
+    readonly property string batteryCareScript: configHome + "/quickshell/battery-care.py"
+    readonly property string touchpadScript: configHome + "/quickshell/touchpad.py"
+    readonly property string nightLightScript: configHome + "/quickshell/night-light.py"
+    readonly property string runtimeDir: String(Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
 
     ListModel {
         id: notifModel
@@ -250,6 +256,56 @@ ShellRoot {
     property int brightnessValue: 50
     property bool hasBrightness: false
     property bool nightLightEnabled: false
+    property bool nightLightScheduled: false
+    property bool nightLightActive: false
+    property string nightLightStart: "21:00"
+    property string nightLightEnd: "07:00"
+
+    // Power / battery / touchpad / thermal / lock state (polled from helper JSON).
+    property string powerProfile: "balanced"
+    property bool powerOverride: false
+    property bool powerAc: true
+    property real powerWatts: 0
+    property int powerCapacity: 0
+    property bool powerCharging: false
+    readonly property string powerProfileLabel: powerProfile === "power-saver" ? "Power Saver" : (powerProfile === "performance" ? "Performance" : "Balanced")
+    readonly property string powerProfileLetter: powerProfile === "power-saver" ? "S" : (powerProfile === "performance" ? "P" : "B")
+    property int batteryLimit: 100
+    property int batteryApplied: 0
+    property real batteryHealth: 0
+    property int batteryCycles: 0
+    property int batteryDesignCapacity: 0
+    property bool touchpadEnabled: true
+    property bool touchpadTap: true
+    property bool touchpadNatural: true
+    property bool touchpadAutoDisable: false
+    property bool touchpadEffective: true
+    property bool touchpadMousePresent: false
+    property string touchpadDevice: ""
+    property real cpuTempC: 0
+    property int fanRpm: 0
+    property string cpuTempPath: ""
+    property string fanPath: ""
+    property int thermalHighTicks: 0
+    property bool thermalWarned: false
+
+    // Idle / lid / session lock.
+    property bool idleDimmed: false
+    property bool idleDpmsOff: false
+    property bool sessionLocked: false
+    property bool lockPamActive: false
+    property string lockPassword: ""
+    property string lockError: ""
+    property bool lidClosed: false
+    property bool lidInitialized: false
+    readonly property int idleDimTimeout: powerAc ? 150 : 60
+    readonly property int idleDpmsTimeout: powerAc ? 300 : 120
+    readonly property int idleLockTimeout: powerAc ? 600 : 180
+    readonly property int idleSuspendTimeout: powerAc ? 1800 : 300
+
+    property int settingsSystemIndex: 0
+    readonly property var batteryLimitOptions: [60, 80, 100]
+    readonly property var systemCardCount: 9
 
     property int volumeValue: 50
     property bool volumeMutedState: false
@@ -260,6 +316,7 @@ ShellRoot {
     property string osdLabel: ""
     property string osdIcon: ""
     property int osdValue: 0
+    property bool osdToastMode: false
     readonly property bool osdMode: osdVisible && !panelOpen
     property int lastBrightnessValue: -1
     property int lastVolumePercent: -1
@@ -320,7 +377,8 @@ ShellRoot {
         }
     }
     function ringProgress(index) {
-        return Math.max(0, Math.min(1, (root.expandReveal - index * 0.12) / 0.55))
+        var span = index >= 4 ? 0.52 : 0.55
+        return Math.max(0, Math.min(1, (root.expandReveal - index * 0.12) / span))
     }
     function eqHeight(index) {
         var base = root.eqBases[index] || 4
@@ -579,6 +637,7 @@ ShellRoot {
         osdHideTimer.stop()
         deckMounted = true
         deckOpen = true
+        refreshStatusNow()
     }
     function closeDeck() { deckOpen = false }
     function toggleDeck() {
@@ -668,7 +727,10 @@ ShellRoot {
         settingsOpen = true
         settingsFocus = "sidebar"
         settingsSideIndex = Math.max(0, settingsSections.indexOf(settingsSection))
+        settingsSystemIndex = 0
         refreshQuickSettings()
+        refreshStatusNow()
+        if (!batteryStatusProc.running) batteryStatusProc.running = true
     }
     function closeSettings() { settingsOpen = false; wifiPasswordSsid = ""; wifiPassword = "" }
 
@@ -1002,6 +1064,7 @@ ShellRoot {
 
     function showOsd(icon, label, value) {
         if (root.panelOpen || root.deckOpen) return
+        osdToastMode = false
         osdIcon = icon
         osdLabel = label
         osdValue = Math.max(0, Math.min(150, value))
@@ -1009,6 +1072,183 @@ ShellRoot {
         root.osdPulse++
         osdHideTimer.restart()
     }
+
+    function showOsdToast(icon, text) {
+        if (root.panelOpen || root.deckOpen) return
+        osdToastMode = true
+        osdIcon = icon
+        osdLabel = text
+        osdValue = 0
+        osdVisible = true
+        root.osdPulse++
+        osdHideTimer.restart()
+    }
+
+    function parseJson(text) {
+        try {
+            var v = JSON.parse(String(text || "").trim())
+            return v && typeof v === "object" ? v : null
+        } catch (e) {
+            return null
+        }
+    }
+
+    function applyPowerStatus(d) {
+        if (!d) return
+        if (typeof d.profile === "string" && d.profile !== "") root.powerProfile = d.profile
+        root.powerOverride = d.override !== null && d.override !== undefined && d.override !== ""
+        if (typeof d.ac === "boolean") root.powerAc = d.ac
+        if (isFinite(Number(d.watts))) root.powerWatts = Math.max(0, Number(d.watts))
+        if (isFinite(Number(d.capacity))) root.powerCapacity = Number(d.capacity)
+        if (typeof d.charging === "boolean") root.powerCharging = d.charging
+    }
+
+    function applyBatteryStatus(d) {
+        if (!d) return
+        if (isFinite(Number(d.limit))) root.batteryLimit = Number(d.limit)
+        if (isFinite(Number(d.applied))) root.batteryApplied = Number(d.applied)
+        if (isFinite(Number(d.health))) root.batteryHealth = Number(d.health)
+        if (isFinite(Number(d.cycles))) root.batteryCycles = Number(d.cycles)
+        if (isFinite(Number(d.capacity))) root.batteryDesignCapacity = Number(d.capacity)
+    }
+
+    function applyTouchpadStatus(d) {
+        if (!d) return
+        if (typeof d.enabled === "boolean") root.touchpadEnabled = d.enabled
+        if (typeof d.tap_to_click === "boolean") root.touchpadTap = d.tap_to_click
+        if (typeof d.natural_scroll === "boolean") root.touchpadNatural = d.natural_scroll
+        if (typeof d.auto_disable === "boolean") root.touchpadAutoDisable = d.auto_disable
+        if (typeof d.effective_enabled === "boolean") root.touchpadEffective = d.effective_enabled
+        if (typeof d.mouse_present === "boolean") root.touchpadMousePresent = d.mouse_present
+        if (typeof d.device === "string") root.touchpadDevice = d.device
+    }
+
+    function applyNightLightStatus(d) {
+        if (!d) return
+        if (typeof d.enabled === "boolean") root.nightLightEnabled = d.enabled
+        if (typeof d.scheduled === "boolean") root.nightLightScheduled = d.scheduled
+        if (typeof d.active === "boolean") root.nightLightActive = d.active
+        if (typeof d.start === "string") root.nightLightStart = d.start
+        if (typeof d.end === "string") root.nightLightEnd = d.end
+    }
+
+    function cyclePowerProfile() {
+        if (powerCycleProc.running) return
+        powerCycleProc.running = true
+    }
+
+    function setBatteryLimit(limit) {
+        var v = Number(limit)
+        if (v !== 60 && v !== 80 && v !== 100) return
+        root.batteryLimit = v
+        if (batterySetProc.running) batterySetProc.running = false
+        batterySetProc.command = ["python3", root.batteryCareScript, "--set", String(v)]
+        batterySetProc.running = true
+    }
+
+    function cycleBatteryLimit(dir) {
+        var cur = root.batteryLimitOptions.indexOf(root.batteryLimit)
+        if (cur < 0) cur = root.batteryLimitOptions.length - 1
+        var next = (cur + dir + root.batteryLimitOptions.length) % root.batteryLimitOptions.length
+        root.setBatteryLimit(root.batteryLimitOptions[next])
+    }
+
+    function toggleTouchpad() {
+        if (touchpadProc.running) return
+        touchpadProc.command = ["python3", root.touchpadScript, "--toggle"]
+        touchpadProc.running = true
+    }
+
+    function setTouchpadField(field, enabled) {
+        touchpadProc.command = ["python3", root.touchpadScript, "--set", field + "=" + (enabled ? "on" : "off")]
+        touchpadProc.running = true
+    }
+
+    function toggleTouchpadField(field) {
+        if (field === "enabled") root.setTouchpadField("enabled", !root.touchpadEnabled)
+        else if (field === "tap_to_click") root.setTouchpadField("tap_to_click", !root.touchpadTap)
+        else if (field === "natural_scroll") root.setTouchpadField("natural_scroll", !root.touchpadNatural)
+        else if (field === "auto_disable") root.setTouchpadField("auto_disable", !root.touchpadAutoDisable)
+    }
+
+    function toggleNightLight() {
+        if (nightLightProc.running) return
+        nightLightProc.command = ["python3", root.nightLightScript, "--set", root.nightLightEnabled ? "off" : "on"]
+        nightLightProc.running = true
+    }
+
+    function resetIdleMonitors() {
+        // Disabling an IdleMonitor resets its timer; toggling re-arms from zero.
+        dimMonitor.enabled = false; dpmsMonitor.enabled = false
+        lockMonitor.enabled = false; suspendMonitor.enabled = false
+        qtTimerIdleRestart.restart()
+    }
+    Timer { id: qtTimerIdleRestart; interval: 60; repeat: false; onTriggered: root.armIdleMonitors() }
+    function armIdleMonitors() {
+        if (root.mediaPlaying || root.sessionLocked) return
+        dimMonitor.enabled = true; dpmsMonitor.enabled = true
+        lockMonitor.enabled = true; suspendMonitor.enabled = true
+    }
+    onMediaPlayingChanged: {
+        if (mediaPlaying) {
+            dimMonitor.enabled = false; dpmsMonitor.enabled = false
+            lockMonitor.enabled = false; suspendMonitor.enabled = false
+            root.wakeFromIdle()
+        } else root.resetIdleMonitors()
+    }
+    onSessionLockedChanged: {
+        if (sessionLocked) {
+            dimMonitor.enabled = false; dpmsMonitor.enabled = false
+            lockMonitor.enabled = false; suspendMonitor.enabled = false
+        } else root.resetIdleMonitors()
+    }
+
+    function enterDim() {
+        if (root.mediaPlaying || root.sessionLocked) return
+        root.idleDimmed = true
+    }
+    function enterDpmsOff() {
+        if (root.mediaPlaying || root.sessionLocked) return
+        root.idleDpmsOff = true
+        root.runCmd("hyprctl eval 'hl.dispatch(hl.dsp.dpms({ action = \"off\" }))' >/dev/null 2>&1")
+    }
+    function wakeFromIdle() {
+        if (!root.idleDimmed && !root.idleDpmsOff) return
+        var wasDpms = root.idleDpmsOff
+        root.idleDimmed = false
+        root.idleDpmsOff = false
+        if (wasDpms) root.runCmd("hyprctl eval 'hl.dispatch(hl.dsp.dpms({ action = \"on\" }))' >/dev/null 2>&1")
+    }
+
+    function lockSession() {
+        if (root.sessionLocked) return
+        root.closePanels()
+        root.closeDeck()
+        root.wakeFromIdle()
+        root.lockPassword = ""
+        root.lockError = ""
+        root.lockPamActive = false
+        root.sessionLocked = true
+    }
+
+    function unlockSession() {
+        root.sessionLocked = false
+        root.lockPassword = ""
+        root.lockError = ""
+        root.resetIdleMonitors()
+    }
+
+    function submitLockPassword(pw) {
+        if (root.lockPamActive) return
+        root.lockPassword = String(pw || "")
+        root.lockError = ""
+        root.lockPamActive = true
+        if (!lockPam.start()) {
+            root.lockPamActive = false
+            root.lockError = "PAM unavailable"
+        }
+    }
+
 
     function setVolumePercent(pct) {
         pct = Math.max(0, Math.min(150, pct))
@@ -1039,6 +1279,15 @@ ShellRoot {
         function toggleSettings(): void { root.toggleSettings() }
         function togglePasswordlessSudo(): void { root.togglePasswordlessSudo() }
         function openSettings(): void { root.openSettings() }
+        function openSettingsSection(section: string): void {
+            if (root.settingsSections.indexOf(section) === -1) return
+            root.openSettings()
+            root.settingsSection = section
+            root.settingsSideIndex = root.settingsSections.indexOf(section)
+            root.settingsFocus = "content"
+            root.settingsSystemIndex = 0
+            root.refreshQuickSettings()
+        }
         function closeSettings(): void { root.closeSettings() }
         function toggleKeybinds(): void { root.toggleKeybinds() }
         function openKeybinds(): void { root.openKeybinds() }
@@ -1055,10 +1304,301 @@ ShellRoot {
         function volumeMute(): void { root.toggleMute() }
         function brightnessUp(): void { root.bumpBrightness("5%+") }
         function brightnessDown(): void { root.bumpBrightness("5%-") }
+        function cyclePowerProfile(): void { root.cyclePowerProfile() }
+        function toggleTouchpad(): void { root.toggleTouchpad() }
+        function lockSession(): void { root.lockSession() }
+        function toggleNightLight(): void { root.toggleNightLight() }
+        function setBatteryLimit(limit: int): void { root.setBatteryLimit(limit) }
     }
 
     Process { id: settingsCmd; command: ["sh", "-c", "true"] }
     Process { id: sudoToggleCmd; command: ["sh", "-c", "true"] }
+
+    Process {
+        id: powerCycleProc
+        command: ["python3", root.powerScript, "--cycle"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var raw = String(text || "").trim()
+                var d = root.parseJson(raw)
+                if (d && typeof d.profile === "string") root.applyPowerStatus(d)
+                else if (raw === "power-saver" || raw === "balanced" || raw === "performance") root.powerProfile = raw
+                if (root.powerProfile !== "") root.showOsdToast("󰓅", "Power: " + root.powerProfileLabel)
+            }
+        }
+        onRunningChanged: if (!running) root.refreshStatusSoon()
+    }
+
+    Process {
+        id: batterySetProc
+        command: ["python3", root.batteryCareScript, "--status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var raw = String(text || "").trim()
+                var d = root.parseJson(raw)
+                if (d) root.applyBatteryStatus(d)
+                else if (raw === "60" || raw === "80" || raw === "100") root.batteryApplied = Number(raw)
+            }
+        }
+        onRunningChanged: if (!running) { root.refreshStatusSoon(); if (!batteryStatusProc.running) batteryStatusProc.running = true }
+    }
+
+    Process {
+        id: touchpadProc
+        command: ["python3", root.touchpadScript, "--status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = root.parseJson(text)
+                if (d) {
+                    root.applyTouchpadStatus(d)
+                    var on = d.effective_enabled === true
+                    root.showOsdToast("󰍽", "Touchpad: " + (on ? "On" : "Off"))
+                }
+            }
+        }
+        onRunningChanged: if (!running) root.refreshStatusSoon()
+    }
+
+    Process {
+        id: nightLightProc
+        command: ["python3", root.nightLightScript, "--status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = root.parseJson(text)
+                if (d) {
+                    root.applyNightLightStatus(d)
+                    root.showOsdToast("󰖔", "Night light: " + (d.enabled ? "On" : "Off"))
+                }
+            }
+        }
+        onRunningChanged: if (!running) root.refreshStatusSoon()
+    }
+
+    // Runtime status files written by the daemons. Polled once a second; the
+    // files are tiny JSON snapshots and the reloads are no-ops when unchanged.
+    FileView {
+        id: powerStatusFile
+        path: root.runtimeDir + "/orbit-power-status.json"
+        blockAllReads: true
+        preload: false
+        printErrors: false
+        onTextChanged: root.applyPowerStatus(root.parseJson(text()))
+    }
+    FileView {
+        id: touchpadStatusFile
+        path: root.runtimeDir + "/orbit-touchpad-status.json"
+        blockAllReads: true
+        preload: false
+        printErrors: false
+        onTextChanged: root.applyTouchpadStatus(root.parseJson(text()))
+    }
+    FileView {
+        id: nightLightStatusFile
+        path: root.runtimeDir + "/orbit-night-light-status.json"
+        blockAllReads: true
+        preload: false
+        printErrors: false
+        onTextChanged: root.applyNightLightStatus(root.parseJson(text()))
+    }
+
+    function refreshStatusNow() {
+        powerStatusFile.reload()
+        touchpadStatusFile.reload()
+        nightLightStatusFile.reload()
+    }
+    function refreshStatusSoon() { statusSoonTimer.restart() }
+    Timer { id: statusSoonTimer; interval: 120; repeat: false; onTriggered: root.refreshStatusNow() }
+    // Status files are polled only while a panel or the Deck is on screen;
+    // at rest the island keeps just the lightweight lid and thermal reads.
+    Timer {
+        id: statusTimer
+        interval: 1000
+        repeat: true
+        running: root.panelOpen || root.deckOpen
+        triggeredOnStart: true
+        onTriggered: root.refreshStatusNow()
+    }
+
+    // Battery care config poll: on boot, after a set, and while Settings is open.
+    Process { id: batteryStatusProc; command: ["python3", root.batteryCareScript, "--status"]; stdout: StdioCollector { onStreamFinished: { var d = root.parseJson(text); if (d) root.applyBatteryStatus(d) } } }
+    Timer { interval: 15000; repeat: true; running: root.settingsOpen; onTriggered: if (!batterySetProc.running && !batteryStatusProc.running) batteryStatusProc.running = true }
+
+    // Thermals: resolve hwmon paths once, then read two small files every 2 s.
+    Process {
+        id: thermalScan
+        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do [ -r \"$h/name\" ] || continue; n=$(cat \"$h/name\" 2>/dev/null); if [ \"$n\" = coretemp ] && [ -r \"$h/temp1_input\" ]; then printf 'T%s\\n' \"$h/temp1_input\"; fi; if [ \"$n\" = asus ] && [ -r \"$h/fan1_input\" ]; then printf 'F%s\\n' \"$h/fan1_input\"; fi; done"]
+        stdout: SplitParser {
+            onRead: function(line) {
+                var l = line.trim()
+                if (l.indexOf("T/") === 0) root.cpuTempPath = l.slice(1)
+                else if (l.indexOf("F/") === 0) root.fanPath = l.slice(1)
+            }
+        }
+        onRunningChanged: if (!running) { thermalTempFile.reload(); thermalFanFile.reload(); root.syncThermals() }
+    }
+    FileView { id: thermalTempFile; path: root.cpuTempPath; blockAllReads: true; preload: false; printErrors: false; onTextChanged: root.syncThermals() }
+    FileView { id: thermalFanFile; path: root.fanPath; blockAllReads: true; preload: false; printErrors: false; onTextChanged: root.syncThermals() }
+
+    function syncThermals() {
+        if (root.cpuTempPath !== "") {
+            var raw = parseFloat(String(thermalTempFile.text() || "").trim())
+            if (isFinite(raw) && raw > 0) root.cpuTempC = raw / 1000
+        }
+        if (root.fanPath !== "") {
+            var fan = parseInt(String(thermalFanFile.text() || "").trim(), 10)
+            if (isFinite(fan) && fan >= 0) root.fanRpm = fan
+        }
+        root.evaluateThermalWarning()
+    }
+    function evaluateThermalWarning() {
+        if (root.cpuTempC >= 90) {
+            root.thermalHighTicks++
+            if (root.thermalHighTicks >= 15 && !root.thermalWarned) {
+                root.thermalWarned = true
+                root.pushNotification({
+                    appName: "Thermal",
+                    summary: "CPU running hot",
+                    body: "Package at " + Math.round(root.cpuTempC) + "°C for 30 s · fan " + root.fanRpm + " rpm"
+                })
+            }
+        } else if (root.cpuTempC > 0 && root.cpuTempC < 80) {
+            root.thermalHighTicks = 0
+            root.thermalWarned = false
+        } else if (root.cpuTempC <= 0) {
+            root.thermalHighTicks = 0
+        }
+    }
+    Timer {
+        id: thermalTimer
+        interval: 2000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (root.cpuTempPath !== "") thermalTempFile.reload()
+            if (root.fanPath !== "") thermalFanFile.reload()
+        }
+    }
+    // hwmon indices can move between boots; retry discovery until both exist.
+    Timer {
+        id: thermalRescan
+        interval: 30000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            if ((root.cpuTempPath === "" || root.fanPath === "") && !thermalScan.running)
+                thermalScan.running = true
+        }
+    }
+
+    // Lid switch: lock always; suspend only on battery when closed on battery.
+    FileView {
+        id: lidFile
+        path: "/proc/acpi/button/lid/LID/state"
+        watchChanges: true
+        blockAllReads: true
+        preload: false
+        printErrors: false
+        onFileChanged: reload()
+        onTextChanged: {
+            var t = String(text() || "").toLowerCase()
+            var closed = t.indexOf("closed") !== -1
+            if (!root.lidInitialized) {
+                root.lidInitialized = true
+                root.lidClosed = closed
+                return
+            }
+            if (closed === root.lidClosed) return
+            root.lidClosed = closed
+            if (closed) {
+                root.lockSession()
+                if (!root.powerAc) pendingSuspendTimer.restart()
+            } else {
+                pendingSuspendTimer.stop()
+            }
+        }
+        Component.onCompleted: reload()
+    }
+    // /proc/acpi lid state has no inotify events; poll it once a second.
+    Timer {
+        id: lidTimer
+        interval: 1000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: if (root.lidInitialized) lidFile.reload()
+    }
+    Timer {
+        id: pendingSuspendTimer
+        interval: 1400
+        repeat: false
+        onTriggered: if (!root.powerAc && root.sessionLocked) suspendProc.running = true
+    }
+    Process { id: suspendProc; command: ["systemctl", "suspend"] }
+
+    // Shared PAM context for the session lock (env override for isolated tests).
+    PamContext {
+        id: lockPam
+        config: String(Quickshell.env("ORBIT_LOCK_PAM_CONFIG") || "login")
+        configDirectory: String(Quickshell.env("ORBIT_LOCK_PAM_DIR") || "/etc/pam.d")
+        user: String(Quickshell.env("USER") || "")
+        onPamMessage: {
+            if (responseRequired) respond(root.lockPassword)
+        }
+        onCompleted: function(result) {
+            root.lockPamActive = false
+            root.lockPassword = ""
+            if (result === PamResult.Success) {
+                root.lockError = ""
+                root.unlockSession()
+            } else {
+                root.lockError = "Incorrect password"
+            }
+        }
+        onError: function(err) {
+            root.lockPamActive = false
+            root.lockPassword = ""
+            root.lockError = "Authentication error"
+        }
+    }
+
+    // Idle chain: dim -> DPMS off -> lock -> suspend. Paused while media plays.
+    IdleMonitor {
+        id: dimMonitor
+        timeout: root.idleDimTimeout
+        respectInhibitors: true
+        enabled: false
+        onIsIdleChanged: {
+            if (isIdle) root.enterDim()
+            else root.wakeFromIdle()
+        }
+    }
+    IdleMonitor {
+        id: dpmsMonitor
+        timeout: root.idleDpmsTimeout
+        respectInhibitors: true
+        enabled: false
+        onIsIdleChanged: if (isIdle) root.enterDpmsOff()
+    }
+    IdleMonitor {
+        id: lockMonitor
+        timeout: root.idleLockTimeout
+        respectInhibitors: true
+        enabled: false
+        onIsIdleChanged: if (isIdle) root.lockSession()
+    }
+    IdleMonitor {
+        id: suspendMonitor
+        timeout: root.idleSuspendTimeout
+        respectInhibitors: true
+        enabled: false
+        onIsIdleChanged: {
+            if (!isIdle) return
+            if (!root.sessionLocked) root.lockSession()
+            if (root.sessionLocked) pendingSuspendTimer.restart()
+        }
+    }
     Process {
         id: defaultAppsProc
         command: ["sh", "-c", "echo BROWSER=$(xdg-settings get default-web-browser 2>/dev/null); echo FILEMAN=$(xdg-mime query default inode/directory 2>/dev/null); echo BROWSERS=$(grep -l 'x-scheme-handler/https' /usr/share/applications/*.desktop 2>/dev/null | xargs -r -n1 basename | sort -u | tr '\\n' ',' ); echo FILEMANS=$(grep -l 'inode/directory' /usr/share/applications/*.desktop 2>/dev/null | xargs -r -n1 basename | sort -u | tr '\\n' ',')"]
@@ -1668,6 +2208,34 @@ ShellRoot {
                                     centerText: wifiRow.wifiIcon
                                     centerSize: 12
                                     centerColor: root.cText
+                                }
+                            }
+
+                            // Power profile (click cycles; Super+P does the same)
+                            Item {
+                                id: powerRingSlot
+                                width: root.ringSize
+                                height: root.ringSize
+                                opacity: root.ringProgress(4)
+                                visible: opacity > 0.01
+
+                                Ring {
+                                    anchors.centerIn: parent
+                                    size: root.ringSize
+                                    thickness: 3
+                                    trackColor: root.cBorderHex
+                                    color: root.powerOverride ? root.cWarn : root.cAccent
+                                    value: root.ringProgress(4)
+                                    centerText: root.powerProfileLetter
+                                    centerSize: 11
+                                    centerBold: true
+                                    centerColor: root.cText
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.cyclePowerProfile()
                                 }
                             }
                         }
@@ -2334,6 +2902,7 @@ ShellRoot {
                     anchors.leftMargin: 16
                     anchors.rightMargin: 16
                     spacing: 10
+                    visible: !root.osdToastMode
 
                     Text {
                         id: osdIconText
@@ -2393,6 +2962,39 @@ ShellRoot {
                         horizontalAlignment: Text.AlignRight
                     }
                 }
+
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 10
+                    visible: root.osdToastMode
+
+                    Text {
+                        id: osdToastIconText
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.osdIcon
+                        color: root.cAccent
+                        font.pixelSize: 17
+                        font.family: "JetBrainsMono Nerd Font"
+                        scale: 1
+                        SequentialAnimation {
+                            id: osdToastPulse
+                            NumberAnimation { target: osdToastIconText; property: "scale"; from: 0.82; to: 1.12; duration: 120; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: osdToastIconText; property: "scale"; to: 1; duration: 140; easing.type: Easing.OutCubic }
+                        }
+                        Connections {
+                            target: root
+                            function onOsdPulseChanged() { osdToastPulse.restart() }
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.osdLabel
+                        color: root.cText
+                        font.pixelSize: 12
+                        font.family: "JetBrainsMono Nerd Font"
+                        textFormat: Text.PlainText
+                    }
+                }
             }
 
             Loader {
@@ -2447,6 +3049,42 @@ ShellRoot {
 
 
 
+
+    // Idle dim scrim: full-screen, input-transparent, never over the lock.
+    PanelWindow {
+        id: dimOverlay
+        visible: root.idleDimmed && !root.sessionLocked
+        anchors { top: true; left: true; right: true; bottom: true }
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.namespace: "orbit-dim"
+        WlrLayershell.exclusionMode: ExclusionMode.Ignore
+        mask: Region { x: 0; y: 0; width: 0; height: 0 }
+        Rectangle {
+            anchors.fill: parent
+            color: "#000000"
+            opacity: 0.55
+        }
+    }
+
+    WlSessionLock {
+        id: sessionLock
+        locked: root.sessionLocked
+        WlSessionLockSurface {
+            color: "#08080c"
+            LockScreen {
+                anchors.fill: parent
+                shellRoot: root
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        root.refreshStatusNow()
+        batteryStatusProc.running = true
+        root.resetIdleMonitors()
+    }
 
     Wallpaper {
         shellRoot: root

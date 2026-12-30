@@ -10,11 +10,28 @@ RowLayout {
     visible: shellRoot.settingsOpen
     opacity: settingsShown ? 1 : 0
     property bool settingsShown: false
+    property bool nightLightFocused: false
     readonly property int desiredHeight: 2 * shellRoot.panelMarginWide + Math.max(settingsSidebar.implicitHeight, settingsContent.implicitHeight)
     function snappedListHeight(count) {
         var rows = Math.max(0, Math.min(count, shellRoot.settingsListMaxRows))
         if (rows === 0) return 0
         return rows * shellRoot.settingsListRowHeight + (rows - 1) * shellRoot.settingsListRowSpacing
+    }
+    function fmtTimeout(sec) {
+        var s = Math.max(0, Math.round(Number(sec) || 0))
+        var m = Math.floor(s / 60)
+        var r = s % 60
+        return m + ":" + (r < 10 ? "0" : "") + r
+    }
+    function activateSystemCard() {
+        var i = shellRoot.settingsSystemIndex
+        if (i === 0) shellRoot.cycleBatteryLimit(1)
+        else if (i === 1) shellRoot.cyclePowerProfile()
+        else if (i === 2) shellRoot.toggleTouchpadField("enabled")
+        else if (i === 3) shellRoot.toggleTouchpadField("tap_to_click")
+        else if (i === 4) shellRoot.toggleTouchpadField("natural_scroll")
+        else if (i === 5) shellRoot.toggleTouchpadField("auto_disable")
+        else if (i === 8) shellRoot.togglePasswordlessSudo()
     }
     focus: shellRoot.settingsOpen && !(shellRoot.settingsSection === "network" && shellRoot.wifiPasswordSsid !== "")
     Keys.onEscapePressed: {
@@ -24,13 +41,30 @@ RowLayout {
     Keys.onLeftPressed: {
         if (shellRoot.settingsFocus === "sidebar") return
         if (shellRoot.settingsSection === "defaults") { shellRoot.cycleDefault(-1); return }
-        if (shellRoot.settingsSection === "appearance") { shellRoot.accentIndex = Math.max(0, shellRoot.accentIndex - 1); return }
+        if (shellRoot.settingsSection === "appearance") {
+            if (settingsCol.nightLightFocused) return
+            shellRoot.accentIndex = Math.max(0, shellRoot.accentIndex - 1)
+            return
+        }
+        if (shellRoot.settingsSection === "system") {
+            if (shellRoot.settingsSystemIndex === 0) shellRoot.cycleBatteryLimit(-1)
+            return
+        }
         shellRoot.settingsFocus = "sidebar"
     }
     Keys.onRightPressed: {
         if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
         if (shellRoot.settingsSection === "defaults") { shellRoot.cycleDefault(1); return }
-        if (shellRoot.settingsSection === "appearance") { shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length, shellRoot.accentIndex + 1); return }
+        if (shellRoot.settingsSection === "appearance") {
+            if (settingsCol.nightLightFocused) return
+            shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length, shellRoot.accentIndex + 1)
+            return
+        }
+        if (shellRoot.settingsSection === "system") {
+            if (shellRoot.settingsSystemIndex === 0) shellRoot.cycleBatteryLimit(1)
+            else if (shellRoot.settingsSystemIndex === 1) shellRoot.cyclePowerProfile()
+            return
+        }
     }
     Keys.onTabPressed: {
         if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content" }
@@ -49,7 +83,11 @@ RowLayout {
         if (shellRoot.settingsSection === "network") shellRoot.settingsNetIndex = Math.max(0, shellRoot.settingsNetIndex - 1)
         else if (shellRoot.settingsSection === "bluetooth") shellRoot.settingsBtIndex = Math.max(0, shellRoot.settingsBtIndex - 1)
         else if (shellRoot.settingsSection === "defaults") shellRoot.defaultsIndex = Math.max(0, shellRoot.defaultsIndex - 1)
-        else if (shellRoot.settingsSection === "appearance") shellRoot.accentIndex = Math.max(0, shellRoot.accentIndex - 1)
+        else if (shellRoot.settingsSection === "appearance") {
+            if (settingsCol.nightLightFocused) settingsCol.nightLightFocused = false
+            else shellRoot.accentIndex = Math.max(0, shellRoot.accentIndex - 1)
+        }
+        else if (shellRoot.settingsSection === "system") shellRoot.settingsSystemIndex = Math.max(0, shellRoot.settingsSystemIndex - 1)
     }
     Keys.onDownPressed: {
         if (shellRoot.settingsFocus === "sidebar") {
@@ -64,7 +102,13 @@ RowLayout {
         if (shellRoot.settingsSection === "network") shellRoot.settingsNetIndex = Math.min(Math.max(0, shellRoot.wifiNetworks.length - 1), shellRoot.settingsNetIndex + 1)
         else if (shellRoot.settingsSection === "bluetooth") shellRoot.settingsBtIndex = Math.min(Math.max(0, shellRoot.btDevices.length - 1), shellRoot.settingsBtIndex + 1)
         else if (shellRoot.settingsSection === "defaults") shellRoot.defaultsIndex = Math.min(1, shellRoot.defaultsIndex + 1)
-        else if (shellRoot.settingsSection === "appearance") shellRoot.accentIndex = Math.min(shellRoot.accentOptions.length, shellRoot.accentIndex + 1)
+        else if (shellRoot.settingsSection === "appearance") {
+            if (!settingsCol.nightLightFocused) {
+                if (shellRoot.accentIndex < shellRoot.accentOptions.length) shellRoot.accentIndex = shellRoot.accentIndex + 1
+                else settingsCol.nightLightFocused = true
+            }
+        }
+        else if (shellRoot.settingsSection === "system") shellRoot.settingsSystemIndex = Math.min(shellRoot.systemCardCount - 1, shellRoot.settingsSystemIndex + 1)
     }
     Keys.onReturnPressed: {
         if (shellRoot.settingsFocus === "sidebar") { shellRoot.settingsFocus = "content"; return }
@@ -80,11 +124,12 @@ RowLayout {
                 if (d) shellRoot.runCmd("bluetoothctl connect " + d.mac)
             }
         } else if (shellRoot.settingsSection === "appearance") {
-            shellRoot.applyAccent()
+            if (settingsCol.nightLightFocused) shellRoot.toggleNightLight()
+            else shellRoot.applyAccent()
         } else if (shellRoot.settingsSection === "defaults") {
             shellRoot.applyDefault()
         } else if (shellRoot.settingsSection === "system") {
-            shellRoot.togglePasswordlessSudo()
+            settingsCol.activateSystemCard()
         }
     }
     Keys.onSpacePressed: {
@@ -92,8 +137,11 @@ RowLayout {
         if (shellRoot.settingsSection === "network") { shellRoot.toggleWifi() }
         else if (shellRoot.settingsSection === "bluetooth") { shellRoot.btEnabled = !shellRoot.btEnabled; shellRoot.runCmd("bluetoothctl power " + (shellRoot.btEnabled ? "on" : "off")); btRefreshTimer.restart() }
         else if (shellRoot.settingsSection === "defaults") { shellRoot.applyDefault() }
-        else if (shellRoot.settingsSection === "appearance") { shellRoot.applyAccent() }
-        else if (shellRoot.settingsSection === "system") { shellRoot.togglePasswordlessSudo() }
+        else if (shellRoot.settingsSection === "appearance") {
+            if (settingsCol.nightLightFocused) shellRoot.toggleNightLight()
+            else shellRoot.applyAccent()
+        }
+        else if (shellRoot.settingsSection === "system") { settingsCol.activateSystemCard() }
     }
     function focusPanel() {
         forceActiveFocus()
@@ -108,6 +156,7 @@ RowLayout {
             var idx = shellRoot.settingsSections.indexOf(shellRoot.settingsSection)
             settingsCol.slideDir = idx >= settingsCol.lastSectionIdx ? 1 : -1
             settingsCol.lastSectionIdx = idx
+            settingsCol.nightLightFocused = false
             sectionAnim.restart()
         }
     }
@@ -227,6 +276,7 @@ RowLayout {
                         shellRoot.settingsSection = modelData.id
                         shellRoot.settingsSideIndex = index
                         shellRoot.settingsFocus = "content"
+                        shellRoot.settingsSystemIndex = 0
                         shellRoot.refreshQuickSettings()
                         settingsCol.forceActiveFocus()
                     }
@@ -576,9 +626,9 @@ RowLayout {
                 Layout.fillWidth: true
                 implicitHeight: 40
                 radius: 12
-                color: (shellRoot.settingsFocus === "content" || accentRowMa.containsMouse) ? shellRoot.cAccentSoft : shellRoot.cSurfaceInset
+                color: ((shellRoot.settingsFocus === "content" && !settingsCol.nightLightFocused) || accentRowMa.containsMouse) ? shellRoot.cAccentSoft : shellRoot.cSurfaceInset
                 border.width: 1
-                border.color: shellRoot.settingsFocus === "content" ? shellRoot.cAccentLine : shellRoot.cBorder
+                border.color: (shellRoot.settingsFocus === "content" && !settingsCol.nightLightFocused) ? shellRoot.cAccentLine : shellRoot.cBorder
                 Behavior on color { ColorAnimation { duration: 120 } }
                 RowLayout {
                     anchors.fill: parent
@@ -597,6 +647,7 @@ RowLayout {
                     onClicked: (mouse) => {
                         var n = shellRoot.accentOptions.length + 1
                         if (n <= 0) return
+                        settingsCol.nightLightFocused = false
                         if (mouse.button === Qt.RightButton) shellRoot.accentIndex = (shellRoot.accentIndex + n - 1) % n
                         else shellRoot.accentIndex = (shellRoot.accentIndex + 1) % n
                     }
@@ -620,7 +671,7 @@ RowLayout {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: shellRoot.accentIndex = index
+                            onClicked: { settingsCol.nightLightFocused = false; shellRoot.accentIndex = index }
                         }
                     }
                 }
@@ -636,7 +687,7 @@ RowLayout {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: shellRoot.accentIndex = shellRoot.accentOptions.length
+                        onClicked: { settingsCol.nightLightFocused = false; shellRoot.accentIndex = shellRoot.accentOptions.length }
                     }
                 }
             }
@@ -684,6 +735,74 @@ RowLayout {
                     target: shellRoot
                     function onCustomAccentChanged() {
                         if (!customHexInput.activeFocus && customHexInput.text !== shellRoot.customAccent) customHexInput.text = shellRoot.customAccent
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 48
+                radius: 12
+                color: settingsCol.nightLightFocused
+                    ? shellRoot.cAccentSoft
+                    : (nightLightMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: settingsCol.nightLightFocused ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    Rectangle {
+                        width: 28; height: 28; radius: 9
+                        color: shellRoot.cSurfaceInset
+                        border.width: 1
+                        border.color: shellRoot.cBorder
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰖔"
+                            color: shellRoot.nightLightEnabled ? shellRoot.cAccent : shellRoot.cTextMuted
+                            font.pixelSize: 14
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text { text: "Night light"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                        Text {
+                            text: (shellRoot.nightLightEnabled ? (shellRoot.nightLightActive ? "Active" : "Scheduled") : "Off")
+                                  + " · warm filter " + shellRoot.nightLightStart + "–" + shellRoot.nightLightEnd
+                            color: shellRoot.cTextMuted
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                    Rectangle {
+                        width: 44
+                        height: 24
+                        radius: 12
+                        color: shellRoot.nightLightEnabled ? shellRoot.cAccent : shellRoot.cBorderStrong
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Rectangle {
+                            width: 18; height: 18; radius: 9
+                            y: 3
+                            x: shellRoot.nightLightEnabled ? parent.width - width - 3 : 3
+                            color: shellRoot.cToggleKnobSystem
+                            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+                MouseArea {
+                    id: nightLightMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        shellRoot.settingsFocus = "content"
+                        settingsCol.nightLightFocused = true
+                        shellRoot.toggleNightLight()
                     }
                 }
             }
@@ -757,15 +876,439 @@ RowLayout {
             opacity: settingsCol.sectionReveal
             transform: Translate { x: (1 - settingsCol.sectionReveal) * 18 * settingsCol.slideDir }
 
+            // 0 — Battery care
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 66
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 0)
+                    ? shellRoot.cAccentSoft
+                    : (batCareMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 0) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                MouseArea {
+                    id: batCareMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 0 }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text { text: "Battery charge limit"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: (shellRoot.batteryHealth > 0 ? shellRoot.batteryHealth.toFixed(1) + "% health" : "Health --")
+                                  + " · " + shellRoot.batteryCycles + " cycles"
+                                  + (shellRoot.batteryApplied > 0 ? " · active " + shellRoot.batteryApplied + "%" : "")
+                            color: shellRoot.cTextMuted
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                    Row {
+                        spacing: 6
+                        Repeater {
+                            model: shellRoot.batteryLimitOptions
+                            delegate: Rectangle {
+                                required property var modelData
+                                width: 40
+                                height: 26
+                                radius: 8
+                                color: shellRoot.batteryLimit === modelData ? shellRoot.cAccent : shellRoot.cSurfaceInset
+                                border.width: 1
+                                border.color: shellRoot.batteryLimit === modelData ? shellRoot.cAccent : shellRoot.cBorderStrong
+                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData + "%"
+                                    color: shellRoot.batteryLimit === modelData ? shellRoot.cOnAccentLabel : shellRoot.cTextDim
+                                    font.pixelSize: 10
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: (mouse) => {
+                                        mouse.accepted = true
+                                        shellRoot.settingsFocus = "content"
+                                        shellRoot.settingsSystemIndex = 0
+                                        shellRoot.setBatteryLimit(modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1 — Power profile
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 56
                 radius: 12
-                color: (shellRoot.settingsFocus === "content")
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 1)
+                    ? shellRoot.cAccentSoft
+                    : (powerCardMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 1) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                MouseArea {
+                    id: powerCardMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 1 }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text { text: "Power profile"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: shellRoot.powerProfileLabel
+                                  + " · " + (shellRoot.powerAc ? "AC" : "battery")
+                                  + " · " + shellRoot.powerWatts.toFixed(1) + " W"
+                                  + (shellRoot.powerOverride ? " · manual override" : "")
+                            color: shellRoot.cTextMuted
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                    Rectangle {
+                        implicitWidth: powerChipText.implicitWidth + 20
+                        implicitHeight: 26
+                        radius: 9
+                        color: shellRoot.cAccentSoft
+                        border.width: 1
+                        border.color: shellRoot.cAccentLine
+                        Text {
+                            id: powerChipText
+                            anchors.centerIn: parent
+                            text: "󰓅 " + shellRoot.powerProfileLabel
+                            color: shellRoot.cAccent
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.weight: Font.DemiBold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: (mouse) => {
+                                mouse.accepted = true
+                                shellRoot.settingsFocus = "content"
+                                shellRoot.settingsSystemIndex = 1
+                                shellRoot.cyclePowerProfile()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2 — Touchpad master
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 56
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 2)
+                    ? shellRoot.cAccentSoft
+                    : (tpCardMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 2) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                MouseArea {
+                    id: tpCardMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        shellRoot.settingsFocus = "content"
+                        shellRoot.settingsSystemIndex = 2
+                        shellRoot.toggleTouchpadField("enabled")
+                    }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text { text: "Touchpad"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: (!shellRoot.touchpadEnabled
+                                ? "Off"
+                                : ((shellRoot.touchpadAutoDisable && shellRoot.touchpadMousePresent) ? "Paused · mouse connected" : "On"))
+                                  + (shellRoot.touchpadDevice !== "" ? " · " + shellRoot.touchpadDevice : "")
+                            color: shellRoot.cTextMuted
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                    Rectangle {
+                        width: 44
+                        height: 24
+                        radius: 12
+                        color: shellRoot.touchpadEnabled ? shellRoot.cAccent : shellRoot.cBorderStrong
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Rectangle {
+                            width: 18; height: 18; radius: 9
+                            y: 3
+                            x: shellRoot.touchpadEnabled ? parent.width - width - 3 : 3
+                            color: shellRoot.cToggleKnobSystem
+                            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+            }
+
+            // 3 — Tap to click
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 42
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 3)
+                    ? shellRoot.cAccentSoft
+                    : (tapCardMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 3) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+                MouseArea {
+                    id: tapCardMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 3; shellRoot.toggleTouchpadField("tap_to_click") }
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    Text { Layout.fillWidth: true; text: "Tap to click"; color: shellRoot.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                    Rectangle {
+                        width: 44; height: 24; radius: 12
+                        color: shellRoot.touchpadTap ? shellRoot.cAccent : shellRoot.cBorderStrong
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Rectangle {
+                            width: 18; height: 18; radius: 9; y: 3
+                            x: shellRoot.touchpadTap ? parent.width - width - 3 : 3
+                            color: shellRoot.cToggleKnobSystem
+                            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+            }
+
+            // 4 — Natural scroll
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 42
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 4)
+                    ? shellRoot.cAccentSoft
+                    : (natCardMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 4) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+                MouseArea {
+                    id: natCardMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 4; shellRoot.toggleTouchpadField("natural_scroll") }
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    Text { Layout.fillWidth: true; text: "Natural scroll"; color: shellRoot.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                    Rectangle {
+                        width: 44; height: 24; radius: 12
+                        color: shellRoot.touchpadNatural ? shellRoot.cAccent : shellRoot.cBorderStrong
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Rectangle {
+                            width: 18; height: 18; radius: 9; y: 3
+                            x: shellRoot.touchpadNatural ? parent.width - width - 3 : 3
+                            color: shellRoot.cToggleKnobSystem
+                            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+            }
+
+            // 5 — Auto-disable with mouse
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 42
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 5)
+                    ? shellRoot.cAccentSoft
+                    : (autoCardMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 5) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+                MouseArea {
+                    id: autoCardMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 5; shellRoot.toggleTouchpadField("auto_disable") }
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    Text { Layout.fillWidth: true; text: "Auto-disable with mouse"; color: shellRoot.cText; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+                    Rectangle {
+                        width: 44; height: 24; radius: 12
+                        color: shellRoot.touchpadAutoDisable ? shellRoot.cAccent : shellRoot.cBorderStrong
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Rectangle {
+                            width: 18; height: 18; radius: 9; y: 3
+                            x: shellRoot.touchpadAutoDisable ? parent.width - width - 3 : 3
+                            color: shellRoot.cToggleKnobSystem
+                            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+            }
+
+            // 6 — Thermals
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 56
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 6)
+                    ? shellRoot.cAccentSoft
+                    : shellRoot.cSurfaceRaised
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 6) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 6 }
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text { text: "Thermals"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: "CPU " + (shellRoot.cpuTempC > 0 ? Math.round(shellRoot.cpuTempC) + " °C" : "-- °C")
+                                  + " · fan " + (shellRoot.fanPath !== "" ? shellRoot.fanRpm + " rpm" : "-- rpm")
+                            color: shellRoot.cTextMuted
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                    Rectangle {
+                        implicitWidth: thermTxt.implicitWidth + 18
+                        implicitHeight: 24
+                        radius: 8
+                        color: shellRoot.cpuTempC >= 90 ? shellRoot.cDangerSoft : shellRoot.cAccentSoft
+                        border.width: 1
+                        border.color: shellRoot.cpuTempC >= 90 ? shellRoot.cDangerLine : shellRoot.cAccentLine
+                        Text {
+                            id: thermTxt
+                            anchors.centerIn: parent
+                            text: shellRoot.cpuTempC >= 90 ? "Hot" : "OK"
+                            color: shellRoot.cpuTempC >= 90 ? shellRoot.cDangerBright : shellRoot.cAccent
+                            font.pixelSize: 10
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+            }
+
+            // 7 — Idle & lid
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 76
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 7)
+                    ? shellRoot.cAccentSoft
+                    : shellRoot.cSurfaceRaised
+                border.width: 1
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 7) ? shellRoot.cAccentLine : shellRoot.cBorder
+                Behavior on color { ColorAnimation { duration: 120 } }
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 7 }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.topMargin: 9
+                    anchors.bottomMargin: 9
+                    spacing: 2
+                    Text { text: "Idle & lid"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: "Idle (" + (shellRoot.powerAc ? "AC" : "battery") + "): dim " + settingsCol.fmtTimeout(shellRoot.idleDimTimeout)
+                              + " · DPMS " + settingsCol.fmtTimeout(shellRoot.idleDpmsTimeout)
+                              + " · lock " + settingsCol.fmtTimeout(shellRoot.idleLockTimeout)
+                              + " · suspend " + settingsCol.fmtTimeout(shellRoot.idleSuspendTimeout)
+                        color: shellRoot.cTextMuted
+                        font.pixelSize: 10
+                        font.family: "JetBrainsMono Nerd Font"
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: "Lid: lock; suspend on battery, stay locked on AC · paused during media"
+                        color: shellRoot.cTextMuted
+                        font.pixelSize: 10
+                        font.family: "JetBrainsMono Nerd Font"
+                    }
+                }
+            }
+
+            // 8 — Passwordless sudo
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 56
+                radius: 12
+                color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 8)
                     ? shellRoot.cAccentSoft
                     : (sysSudoMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
                 border.width: 1
-                border.color: (shellRoot.settingsFocus === "content") ? shellRoot.cAccentLine : shellRoot.cBorder
+                border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 8) ? shellRoot.cAccentLine : shellRoot.cBorder
                 Behavior on color { ColorAnimation { duration: 120 } }
                 RowLayout {
                     anchors.fill: parent
@@ -798,11 +1341,9 @@ RowLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.togglePasswordlessSudo() }
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 8; shellRoot.togglePasswordlessSudo() }
                 }
             }
-
-            Text { text: "Uses /etc/sudoers.d/99-nopasswd-$USER. Opens a terminal to confirm with sudo."; color: shellRoot.cTextFaint; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         }
 
         Item { Layout.fillHeight: true }

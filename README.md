@@ -13,9 +13,14 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 
 - **Hyprland** (`.config/hypr/hyprland.lua`) — keybinds, layout, animations, autostart
 - **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications popup, OSD, polkit prompt); arc rings come from the shared `Ring.qml`
-- **Deck dashboard** (`.config/quickshell/island/DeckPanel.qml`) — bottom dashboard overlay (clock, island-style arc-ring CPU/MEM/BAT gauges + top processes + per-core capsule graph, network rates + mirrored rx/tx capsule history); lazy-loaded, unloaded when closed
+- **Deck dashboard** (`.config/quickshell/island/DeckPanel.qml`) — bottom dashboard overlay (clock, power profile + live watts + fan/CPU temp band, island-style arc-ring CPU/MEM/BAT gauges + top processes + per-core capsule graph, network rates + mirrored rx/tx capsule history); lazy-loaded, unloaded when closed
 - **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
-- **Automatic power profiles** (`scripts/power-autoswitch.py`) — follows AC and battery state via `power-profiles-daemon`
+- **Automatic power profiles** (`scripts/power-autoswitch.py`) — follows AC and battery state via `power-profiles-daemon`; `Super + P` cycles with a manual override cleared on the next power-source change
+- **Battery care** (`scripts/battery-care.py`) — 60/80/100 charge limit, health and cycle readout in Settings → System; re-applied at Hyprland start
+- **Idle, lid and lock** — Quickshell `WlSessionLock` + PAM lock screen (`Super + L`), AC/battery idle chain dim → DPMS off → lock → suspend, paused while media plays; lid locks and suspends on battery, stays locked/awake on AC
+- **Touchpad** (`scripts/touchpad.py`) — `Super + T` toggle with island OSD; Settings → System rows for tap-to-click, natural scroll, and auto-disable while a mouse is connected
+- **Night light** (`scripts/night-light.py`) — scheduled 21:00–07:00 warm shader, toggle in Settings → Appearance, state restored on reload
+- **Thermals** — CPU package temperature + ASUS fan RPM in Deck and Settings → System, island notification on sustained ≥90 °C
 - **Kitty** (`.config/kitty/kitty.conf`) — glass-dark theme matching the island: translucent blurred background, slanted accent tabs, cursor trail, Catppuccin ANSI palette
 - **Fastfetch** (`.config/fastfetch/`) — minimal config + orbit logo (white SVG tinted to the active accent)
 - **SDDM login theme** (`sddm/themes/orbit/`) — Orbit 2.0 Qt 6 greeter: live blurred wallpaper, accent-tinted orbit mark and halo, glass sign-in card, session picker, power actions
@@ -23,14 +28,19 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 ## Features
 
 - Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
-- Bottom Deck dashboard (`Super + Space`): clock, island-style arc-ring CPU/MEM/BAT gauges with top processes and per-core capsule graph, network throughput with mirrored 20-sample rx/tx capsule history — slide/fade reveal, `Esc` or backdrop click to close, samples only while open
+- Bottom Deck dashboard (`Super + Space`): clock, power profile + live watts + fan/CPU temperature band, island-style arc-ring CPU/MEM/BAT gauges with top processes and per-core capsule graph, network throughput with mirrored 20-sample rx/tx capsule history — slide/fade reveal, `Esc` or backdrop click to close, samples only while open
 - Shared accent-derived glass theme across the island and every panel: layered translucent surfaces, accent borders/glow, unified spacing and OutCubic motion; follows the active accent live
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
-- Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets plus a custom hex field
+- Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets, a custom hex field and the night-light toggle; System has battery limit/health, power profile + watts, touchpad controls, thermals, idle/lid summary and passwordless sudo
 - Notification popups (top-right; pruned after ~5 s)
 - Media controls (MPRIS)
-- Automatic power modes: performance while charging, balanced on battery, power-saver below 20%
+- Automatic power modes: performance while charging, balanced on battery, power-saver below 20%; expanded-island power ring and Deck band show the active profile, manual override and live draw
+- Battery charge limit (60/80/100%), health, cycle count and re-apply on startup
+- Idle chain with separate AC/battery timings, media pause, lid policy, dim scrim, Quickshell PAM lock screen and `Super + L`
+- Touchpad toggle/OSD and controls (tap-to-click, natural scroll, auto-disable with mouse)
+- Scheduled night-light shader with Settings → Appearance toggle
+- CPU/fan thermals and sustained high-temperature island warning
 - Volume/brightness OSD
 - Polkit authentication prompt (Quickshell polkit agent)
 - Orbit SDDM login theme that follows the desktop accent + wallpaper automatically
@@ -56,6 +66,8 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - `polkit`
 - `power-profiles-daemon`
 - `ttf-jetbrains-mono-nerd`
+- `glslang` (optional, validates `night-light.glsl` with `glslangValidator`)
+- PAM (`login` service used by the Quickshell lock screen)
 
 > Notes: package names may vary depending on your repos/AUR setup (especially `quickshell` and `hyprland` builds).
 
@@ -68,7 +80,7 @@ cd ~/orbit-shell
 ```
 
 The setup script provides 3 options:
-- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, link the sudo toggle helper to `~/.config/quickshell/toggle-sudo.sh`, the SDDM sync helper to `~/.config/quickshell/update-background.sh` and the power-mode helper to `~/.config/quickshell/power-autoswitch.py`, and optionally install the Orbit SDDM theme
+- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, link the helper scripts (`toggle-sudo.sh`, `update-background.sh`, `theme-sync.sh`, `power-autoswitch.py`, `battery-care.py`, `touchpad.py`, `night-light.py`, `night-light.glsl`) into `~/.config/quickshell/`, and optionally install the Orbit SDDM theme
 - **Update** — pull latest changes and re-apply symlinks / helpers (re-prompts for the SDDM theme)
 - **Uninstall** — remove orbit-shell symlinks (restores backups when found); leaves the installed SDDM theme in place and prints the removal command
 
@@ -89,6 +101,10 @@ You can also run commands directly:
 - `Super + Shift + S` — toggle settings
 - `Super + Space` — toggle the bottom deck dashboard
 - `Super + Shift + Space` — hide/show the island
+- `Super + P` — cycle power profile (Balanced → Performance → Power Saver)
+- `Super + Shift + P` — toggle pseudo-tiling
+- `Super + T` — toggle touchpad with island OSD
+- `Super + L` — lock session
 - `Super + H` — toggle keybinds panel
 - `Super + W` — close window
 - `Super + F` — fullscreen
@@ -109,7 +125,12 @@ The picker reads from this folder.
 ## Notes
 
 - Quickshell is started by Hyprland as `quickshell -c island`.
-- Power modes are managed by `power-autoswitch.py` in the background (started with Hyprland): performance while charging, balanced on battery, power-saver below 20%; state is reconciled every 5 seconds.
+- Power modes are managed by `power-autoswitch.py` in the background (started with Hyprland): performance while charging, balanced on battery, power-saver below 20%; state is reconciled every 5 seconds. `Super + P` or the expanded-island power ring cycles the profile and holds a manual override until the next AC/battery change.
+- `battery-care.py` writes the charge limit to the battery's `charge_control_end_threshold` (via `sudo -n` or `pkexec` when sysfs is not directly writable) and persists it in `~/.config/quickshell/battery-limit.txt`; `--apply` is run on Hyprland start.
+- `touchpad.py` runs a daemon that applies `tap-to-click`, `natural-scroll` and auto-disable-with-mouse to the detected touchpad and regenerates `~/.config/quickshell/touchpad.lua`; the live status is written to `$XDG_RUNTIME_DIR/orbit-touchpad-status.json`.
+- `night-light.py` runs a daemon that enables `~/.config/quickshell/night-light.glsl` as Hyprland's `decoration:screen_shader` between 21:00 and 07:00, persists the toggle in `~/.config/quickshell/night-light.txt` and regenerates `night-light.lua` so reloads keep the last shader state. `--at HH:MM` simulates the schedule for testing.
+- Idle/lock: `IdleMonitor` timings are AC 150/300/600/1800 s and battery 60/120/180/300 s (dim/DPMS/lock/suspend); media playback pauses all four. The lock screen uses `WlSessionLock` with PAM via `ORBIT_LOCK_PAM_CONFIG`/`ORBIT_LOCK_PAM_DIR` overrides for isolated testing (defaults to the `login` service in `/etc/pam.d`).
+- Thermals read `coretemp` (`temp1_input`) and the ASUS `hwmon` fan (`fan1_input`), rescanned every 30 s until both paths exist; the island pushes one notification after ~30 s at ≥90 °C and re-arms below 80 °C.
 - If you update Qt/packages and Quickshell starts behaving oddly, rebuild/restart Quickshell.
 
 ## Accent color (Settings → Appearance)
