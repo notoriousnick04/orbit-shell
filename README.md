@@ -13,6 +13,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 
 - **Hyprland** (`.config/hypr/hyprland.lua`) — keybinds, layout, animations, autostart
 - **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications popup, OSD, polkit prompt)
+- **Deck dashboard** (`.config/quickshell/island/DeckPanel.qml`) — bottom dashboard overlay (clock, system gauges + top processes + core grid, network rates + dot-matrix history, MPRIS media controls); lazy-loaded, unloaded when closed
 - **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
 - **Kitty** (`.config/kitty/kitty.conf`) — glass-dark theme matching the island: translucent blurred background, slanted accent tabs, cursor trail, Catppuccin ANSI palette
 - **Fastfetch** (`.config/fastfetch/`) — minimal config + orbit logo (white SVG tinted to the active accent)
@@ -21,6 +22,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 ## Features
 
 - Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
+- Bottom Deck dashboard (`Super + Space`): clock, system dot-ring gauges with top processes and per-core grid, network throughput with 20×8 dot-matrix history, media art/title/seek/transport — slide/fade reveal, `Esc` or backdrop click to close, samples only while open
 - Shared accent-derived glass theme across the island and every panel: layered translucent surfaces, accent borders/glow, unified spacing and OutCubic motion; follows the active accent live
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
@@ -82,7 +84,8 @@ You can also run commands directly:
 - `Super + Super_L` (double-tap Super) — toggle launcher
 - `Super + Shift + W` — toggle wallpaper picker
 - `Super + Shift + S` — toggle settings
-- `Super + Space` — hide/show the island
+- `Super + Space` — toggle the bottom deck dashboard
+- `Super + Shift + Space` — hide/show the island
 - `Super + H` — toggle keybinds panel
 - `Super + W` — close window
 - `Super + F` — fullscreen

@@ -10,6 +10,8 @@ Island / Quickshell
   Super + Shift + W          Toggle wallpaper picker
   Super + Shift + S          Toggle settings
   Super + H                  Show keybinds
+  Super + Space              Toggle deck
+  Super + Shift + Space      Toggle island visibility
 
 Windows
   Super + W                  Close window

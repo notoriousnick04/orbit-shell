@@ -34,7 +34,7 @@ hl.config({
         border_size = 0,
 
         col = {
-            active_border   = { colors = { "rgba(cba6f7ee)", "rgba(cba6f777)" }, angle = 45 },
+            active_border   = { colors = { "rgba(a6e3a1ee)", "rgba(a6e3a177)" }, angle = 45 },
             inactive_border = "rgba(45454a88)",
         },
 
@@ -167,7 +167,8 @@ hl.bind(mainMod .. " + SHIFT + W",      hl.dsp.exec_cmd("qs -c island ipc call i
 hl.bind(mainMod .. " + SHIFT + S",      hl.dsp.exec_cmd("qs -c island ipc call island toggleSettings"))
 hl.bind(mainMod .. " + SHIFT + A",      hl.dsp.exec_cmd("kitty -e opencode"))
 hl.bind(mainMod .. " + H",              hl.dsp.exec_cmd("qs -c island ipc call island toggleKeybinds"))
-hl.bind(mainMod .. " + Space",          hl.dsp.exec_cmd("qs -c island ipc call island toggleIsland"))
+hl.bind(mainMod .. " + Space",          hl.dsp.exec_cmd("qs -c island ipc call island toggleDeck"))
+hl.bind(mainMod .. " + SHIFT + Space",  hl.dsp.exec_cmd("qs -c island ipc call island toggleIsland"))
 hl.bind(mainMod .. " + W",              hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))

@@ -127,6 +127,8 @@ ShellRoot {
     property bool keybindsOpen: false
     property bool powerOpen: false
     property bool islandHidden: false
+    property bool deckOpen: false
+    property bool deckMounted: false
     property bool panelOpen: launcherOpen || wallpaperPickerOpen || settingsOpen || polkitOpen || keybindsOpen || powerOpen
     property bool panelWindowMode: false
     property bool hoverExpanded: false
@@ -453,7 +455,7 @@ ShellRoot {
 
     property real fxTime: 0
     property real fxLastTime: -1
-    property bool fxActive: mediaPlaying && !panelOpen && !osdMode && !islandHidden
+    property bool fxActive: mediaPlaying && !panelOpen && !osdMode && !islandHidden && !deckOpen
     property real vinylAngle: 0
     property real marqueeEpoch: 0
     property int osdPulse: 0
@@ -502,6 +504,7 @@ ShellRoot {
         settingsOpen = false
         keybindsOpen = false
         powerOpen = false
+        deckOpen = false
         searchText = ""
         selectedIndex = 0
         root.polkitOpen = true
@@ -533,6 +536,7 @@ ShellRoot {
         settingsOpen = false
         keybindsOpen = false
         powerOpen = false
+        deckOpen = false
         if (polkitOpen) closePolkit(true)
         polkitOpen = false
         searchText = ""
@@ -544,6 +548,7 @@ ShellRoot {
         settingsOpen = false
         keybindsOpen = false
         powerOpen = false
+        deckOpen = false
         searchText = ""
         selectedIndex = 0
         launcherOpen = true
@@ -567,11 +572,29 @@ ShellRoot {
         }
     }
 
+    function openDeck() {
+        closePanels()
+        hoverExpanded = false
+        osdVisible = false
+        osdHideTimer.stop()
+        deckMounted = true
+        deckOpen = true
+    }
+    function closeDeck() { deckOpen = false }
+    function toggleDeck() {
+        if (deckOpen) closeDeck()
+        else openDeck()
+    }
+    function finishDeckClose() {
+        if (!deckOpen) deckMounted = false
+    }
+
     function openWallpaperPicker() {
         launcherOpen = false
         settingsOpen = false
         keybindsOpen = false
         powerOpen = false
+        deckOpen = false
         searchText = ""
         wallpaperPickerOpen = true
         wallpaperIndex = Math.max(0, wallpaperFiles.indexOf(wallpaperPath))
@@ -638,6 +661,7 @@ ShellRoot {
         wallpaperPickerOpen = false
         keybindsOpen = false
         powerOpen = false
+        deckOpen = false
         searchText = ""
         wifiPasswordSsid = ""
         wifiPassword = ""
@@ -653,6 +677,7 @@ ShellRoot {
         wallpaperPickerOpen = false
         settingsOpen = false
         powerOpen = false
+        deckOpen = false
         if (polkitOpen) closePolkit(true)
         polkitOpen = false
         keybindsOpen = true
@@ -668,6 +693,7 @@ ShellRoot {
         wallpaperPickerOpen = false
         settingsOpen = false
         keybindsOpen = false
+        deckOpen = false
         if (polkitOpen) closePolkit(true)
         polkitOpen = false
         powerOpen = true
@@ -975,7 +1001,7 @@ ShellRoot {
     }
 
     function showOsd(icon, label, value) {
-        if (root.panelOpen) return
+        if (root.panelOpen || root.deckOpen) return
         osdIcon = icon
         osdLabel = label
         osdValue = Math.max(0, Math.min(150, value))
@@ -1021,6 +1047,9 @@ ShellRoot {
         function openPowerMenu(): void { root.openPowerMenu() }
         function closePowerMenu(): void { root.closePowerMenu() }
         function toggleIsland(): void { root.toggleIsland() }
+        function toggleDeck(): void { root.toggleDeck() }
+        function openDeck(): void { root.openDeck() }
+        function closeDeck(): void { root.closeDeck() }
         function volumeUp(): void { root.bumpVolume("5%+") }
         function volumeDown(): void { root.bumpVolume("5%-") }
         function volumeMute(): void { root.toggleMute() }
@@ -2466,5 +2495,10 @@ ShellRoot {
 
     NotificationsPopup {
         shellRoot: root
+    }
+
+    LazyLoader {
+        active: root.deckMounted
+        component: DeckPanel { shellRoot: root }
     }
 }

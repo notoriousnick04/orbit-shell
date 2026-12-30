@@ -6,7 +6,7 @@
     "width": 18,
     "cache": false,
     "color": {
-      "1": "#cba6f7"
+      "1": "#a6e3a1"
     },
     "padding": {
       "top": 1,
@@ -17,15 +17,15 @@
   "display": {
     "separator": "  ",
     "color": {
-      "title": "#cba6f7",
-      "keys": "#cba6f7"
+      "title": "#a6e3a1",
+      "keys": "#a6e3a1"
     }
   },
   "modules": [
     "title",
     {
       "type": "separator",
-      "outputColor": "#cba6f7"
+      "outputColor": "#a6e3a1"
     },
     "os",
     "wm",
