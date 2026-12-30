@@ -16,6 +16,7 @@ hl.monitor({
 -------------------
 hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell -c island")
+    hl.exec_cmd("python3 \"$HOME/.config/quickshell/power-autoswitch.py\"")
 end)
 
 -------------------------------

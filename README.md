@@ -15,6 +15,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications popup, OSD, polkit prompt); arc rings come from the shared `Ring.qml`
 - **Deck dashboard** (`.config/quickshell/island/DeckPanel.qml`) — bottom dashboard overlay (clock, island-style arc-ring CPU/MEM/BAT gauges + top processes + per-core capsule graph, network rates + mirrored rx/tx capsule history); lazy-loaded, unloaded when closed
 - **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
+- **Automatic power profiles** (`scripts/power-autoswitch.py`) — follows AC and battery state via `power-profiles-daemon`
 - **Kitty** (`.config/kitty/kitty.conf`) — glass-dark theme matching the island: translucent blurred background, slanted accent tabs, cursor trail, Catppuccin ANSI palette
 - **Fastfetch** (`.config/fastfetch/`) — minimal config + orbit logo (white SVG tinted to the active accent)
 - **SDDM login theme** (`sddm/themes/orbit/`) — Orbit 2.0 Qt 6 greeter: live blurred wallpaper, accent-tinted orbit mark and halo, glass sign-in card, session picker, power actions
@@ -29,6 +30,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets plus a custom hex field
 - Notification popups (top-right; pruned after ~5 s)
 - Media controls (MPRIS)
+- Automatic power modes: performance while charging, balanced on battery, power-saver below 20%
 - Volume/brightness OSD
 - Polkit authentication prompt (Quickshell polkit agent)
 - Orbit SDDM login theme that follows the desktop accent + wallpaper automatically
@@ -52,6 +54,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - `brightnessctl`
 - `playerctl`
 - `polkit`
+- `power-profiles-daemon`
 - `ttf-jetbrains-mono-nerd`
 
 > Notes: package names may vary depending on your repos/AUR setup (especially `quickshell` and `hyprland` builds).
@@ -65,7 +68,7 @@ cd ~/orbit-shell
 ```
 
 The setup script provides 3 options:
-- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, link the sudo toggle helper to `~/.config/quickshell/toggle-sudo.sh` and the SDDM sync helper to `~/.config/quickshell/update-background.sh`, and optionally install the Orbit SDDM theme
+- **Install** — optionally install dependencies (Arch/pacman), backup existing configs, symlink configs into `~/.config/`, link the sudo toggle helper to `~/.config/quickshell/toggle-sudo.sh`, the SDDM sync helper to `~/.config/quickshell/update-background.sh` and the power-mode helper to `~/.config/quickshell/power-autoswitch.py`, and optionally install the Orbit SDDM theme
 - **Update** — pull latest changes and re-apply symlinks / helpers (re-prompts for the SDDM theme)
 - **Uninstall** — remove orbit-shell symlinks (restores backups when found); leaves the installed SDDM theme in place and prints the removal command
 
@@ -106,6 +109,7 @@ The picker reads from this folder.
 ## Notes
 
 - Quickshell is started by Hyprland as `quickshell -c island`.
+- Power modes are managed by `power-autoswitch.py` in the background (started with Hyprland): performance while charging, balanced on battery, power-saver below 20%; state is reconciled every 5 seconds.
 - If you update Qt/packages and Quickshell starts behaving oddly, rebuild/restart Quickshell.
 
 ## Accent color (Settings → Appearance)

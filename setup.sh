@@ -22,6 +22,7 @@ DEPS=(
   brightnessctl
   playerctl
   polkit
+  power-profiles-daemon
   ttf-jetbrains-mono-nerd
 )
 
@@ -71,6 +72,10 @@ install_sddm_sync() {
 
 install_theme_sync() {
   link_helper "$REPO_DIR/scripts/theme-sync.sh" "$CONFIG_DIR/quickshell/theme-sync.sh"
+}
+
+install_power_autoswitch() {
+  link_helper "$REPO_DIR/scripts/power-autoswitch.py" "$CONFIG_DIR/quickshell/power-autoswitch.py"
 }
 
 install_sddm_theme() {
@@ -156,6 +161,7 @@ do_install() {
   install_toggle_sudo
   install_sddm_sync
   install_theme_sync
+  install_power_autoswitch
   install_sddm_theme
 
   ok "Install complete."
@@ -186,6 +192,7 @@ do_update() {
   install_toggle_sudo
   install_sddm_sync
   install_theme_sync
+  install_power_autoswitch
   install_sddm_theme
 
   ok "Update complete."
@@ -264,6 +271,12 @@ do_uninstall() {
   if [ -L "$theme_link" ] && [ "$(readlink -f "$theme_link")" = "$(readlink -f "$REPO_DIR/scripts/theme-sync.sh")" ]; then
     rm "$theme_link"
     ok "Removed symlink: $theme_link"
+  fi
+
+  local power_link="$CONFIG_DIR/quickshell/power-autoswitch.py"
+  if [ -L "$power_link" ] && [ "$(readlink -f "$power_link")" = "$(readlink -f "$REPO_DIR/scripts/power-autoswitch.py")" ]; then
+    rm "$power_link"
+    ok "Removed symlink: $power_link"
   fi
 
   ok "Uninstall complete."
