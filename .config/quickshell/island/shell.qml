@@ -456,12 +456,12 @@ ShellRoot {
     readonly property int pillRadiusExpanded: 24
     readonly property int pillOsdWidth: 300
     readonly property int pillOsdHeight: 40
-    readonly property int pillCompactIdleWidth: 132
-    readonly property int pillCompactIdleChargingWidth: 156
-    readonly property int pillCompactPlayingWidth: 300
-    readonly property int pillCompactPlayingChargingWidth: 314
-    readonly property int pillCompactIdleHeight: 28
-    readonly property int pillCompactPlayingHeight: 28
+    readonly property int pillCompactIdleWidth: 116
+    readonly property int pillCompactIdleChargingWidth: 140
+    readonly property int pillCompactPlayingWidth: 272
+    readonly property int pillCompactPlayingChargingWidth: 288
+    readonly property int pillCompactIdleHeight: 26
+    readonly property int pillCompactPlayingHeight: 26
     // Shared notch geometry: flush to the top edge, reserve the tallest compact
     // height in Hyprland so the work area never shifts with island state.
     readonly property int notchGap: 0
@@ -505,7 +505,7 @@ ShellRoot {
     readonly property int morphDuration: 240
     readonly property int morphEase: Easing.OutCubic
     readonly property int expandedContentTop: (pillExpandedVerticalPadding / 2) - 5
-    readonly property int compactStatusTop: 2
+    readonly property int compactStatusTop: 1
     readonly property int compactStatusHeight: 18
     readonly property int ringSize: 30
     readonly property int mediaGap: 10
@@ -2156,7 +2156,7 @@ ShellRoot {
 
             // Status row + workspace glyph stack
             // Compact: fixed 18px status row at compactStatusTop, 0.5px gap, 5px glyphs.
-            // Playing pill keeps the same 28px height and widens horizontally instead.
+            // Playing pill keeps the same 26px height and widens horizontally instead.
             // Expanded: keeps the original centered status row with implicit sizing.
             Item {
                 id: statusRow
@@ -2881,7 +2881,7 @@ ShellRoot {
 
                         Item {
                             id: mediaTitleBox
-                            width: 140
+                            width: 124
                             height: 18
                             clip: true
                             property real overflow: Math.max(0, mediaTitleText.implicitWidth - width)
