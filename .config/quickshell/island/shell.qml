@@ -294,6 +294,7 @@ ShellRoot {
     readonly property string caffeineIcon: "󰅶"
     readonly property string sudoIcon: "󰒘"
     readonly property int compactBadgeGap: 5
+    readonly property int compactIconSize: 12
     readonly property int idleDimTimeout: powerAc ? 150 : 60
     readonly property int idleDpmsTimeout: powerAc ? 300 : 120
     readonly property int idleLockTimeout: powerAc ? 600 : 180
@@ -2305,7 +2306,7 @@ ShellRoot {
                             visible: root.passwordlessSudo
                             text: root.sudoIcon
                             color: root.cAccent
-                            font.pixelSize: 12
+                            font.pixelSize: root.compactIconSize
                             font.family: "JetBrainsMono Nerd Font"
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -2314,7 +2315,7 @@ ShellRoot {
                             visible: root.caffeineActive
                             text: root.caffeineIcon
                             color: root.cAccent
-                            font.pixelSize: 12
+                            font.pixelSize: root.compactIconSize
                             font.family: "JetBrainsMono Nerd Font"
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -2327,7 +2328,7 @@ ShellRoot {
                         opacity: (!root.hoverExpanded && root.hasBattery && root.batteryCharging && !root.panelOpen && !root.osdMode) ? 1 : 0
                         text: ""
                         color: root.cSuccess
-                        font.pixelSize: 13
+                        font.pixelSize: root.compactIconSize
                         font.family: "JetBrainsMono Nerd Font"
                         anchors.left: clockLabel.right
                         anchors.leftMargin: 6
