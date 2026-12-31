@@ -3,6 +3,7 @@ HALO SHELL KEYBINDS
 Apps
   Super + Enter              Terminal (kitty)
   Super + Shift + Enter      Browser (default)
+  Super + E                  File manager
   Super + Shift + A          Open OpenCode
 
 Island / Quickshell
@@ -32,6 +33,7 @@ Media / System
   XF86AudioRaiseVolume       Volume up
   XF86AudioLowerVolume       Volume down
   XF86AudioMute              Mute
+  XF86AudioMicMute           Toggle microphone mute
   XF86MonBrightnessUp        Brightness up
   XF86MonBrightnessDown      Brightness down
   XF86AudioNext/Play/Pause   Media controls
