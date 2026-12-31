@@ -186,6 +186,7 @@ hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs -c island ipc call island cyclePo
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("qs -c island ipc call island toggleTouchpad"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("qs -c island ipc call island lockSession"))
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs -c island ipc call island toggleCaffeine"))
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 
 -- Focus

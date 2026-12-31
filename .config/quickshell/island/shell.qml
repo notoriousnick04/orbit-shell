@@ -298,6 +298,7 @@ ShellRoot {
     property string lockError: ""
     property bool lidClosed: false
     property bool lidInitialized: false
+    property bool caffeineActive: false
     readonly property int idleDimTimeout: powerAc ? 150 : 60
     readonly property int idleDpmsTimeout: powerAc ? 300 : 120
     readonly property int idleLockTimeout: powerAc ? 600 : 180
@@ -1185,9 +1186,23 @@ ShellRoot {
     }
     Timer { id: qtTimerIdleRestart; interval: 60; repeat: false; onTriggered: root.armIdleMonitors() }
     function armIdleMonitors() {
-        if (root.mediaPlaying || root.sessionLocked) return
+        if (root.caffeineActive || root.mediaPlaying || root.sessionLocked) return
         dimMonitor.enabled = true; dpmsMonitor.enabled = true
         lockMonitor.enabled = true; suspendMonitor.enabled = true
+    }
+    function toggleCaffeine() {
+        root.caffeineActive = !root.caffeineActive
+    }
+    onCaffeineActiveChanged: {
+        if (root.caffeineActive) {
+            dimMonitor.enabled = false; dpmsMonitor.enabled = false
+            lockMonitor.enabled = false; suspendMonitor.enabled = false
+            pendingSuspendTimer.stop()
+            root.wakeFromIdle()
+        } else {
+            root.resetIdleMonitors()
+        }
+        root.showOsdToast("󰅶", "Caffeine: " + (root.caffeineActive ? "On" : "Off"))
     }
     onMediaPlayingChanged: {
         if (mediaPlaying) {
@@ -1204,11 +1219,11 @@ ShellRoot {
     }
 
     function enterDim() {
-        if (root.mediaPlaying || root.sessionLocked) return
+        if (root.caffeineActive || root.mediaPlaying || root.sessionLocked) return
         root.idleDimmed = true
     }
     function enterDpmsOff() {
-        if (root.mediaPlaying || root.sessionLocked) return
+        if (root.caffeineActive || root.mediaPlaying || root.sessionLocked) return
         root.idleDpmsOff = true
         root.runCmd("hyprctl eval 'hl.dispatch(hl.dsp.dpms({ action = \"off\" }))' >/dev/null 2>&1")
     }
@@ -1308,6 +1323,7 @@ ShellRoot {
         function toggleTouchpad(): void { root.toggleTouchpad() }
         function lockSession(): void { root.lockSession() }
         function toggleNightLight(): void { root.toggleNightLight() }
+        function toggleCaffeine(): void { root.toggleCaffeine() }
         function setBatteryLimit(limit: int): void { root.setBatteryLimit(limit) }
     }
 
@@ -1513,7 +1529,7 @@ ShellRoot {
             root.lidClosed = closed
             if (closed) {
                 root.lockSession()
-                if (!root.powerAc) pendingSuspendTimer.restart()
+                if (!root.powerAc && !root.caffeineActive) pendingSuspendTimer.restart()
             } else {
                 pendingSuspendTimer.stop()
             }
@@ -1533,7 +1549,7 @@ ShellRoot {
         id: pendingSuspendTimer
         interval: 1400
         repeat: false
-        onTriggered: if (!root.powerAc && root.sessionLocked) suspendProc.running = true
+        onTriggered: if (!root.powerAc && !root.caffeineActive && root.sessionLocked) suspendProc.running = true
     }
     Process { id: suspendProc; command: ["systemctl", "suspend"] }
 
@@ -2237,6 +2253,24 @@ ShellRoot {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.cyclePowerProfile()
                                 }
+                                Rectangle {
+                                    visible: root.caffeineActive && root.hoverExpanded && !root.panelOpen && !root.osdMode
+                                    width: 13
+                                    height: 13
+                                    radius: 7
+                                    anchors.horizontalCenter: parent.right
+                                    anchors.verticalCenter: parent.top
+                                    color: root.cAccent
+                                    border.width: 1
+                                    border.color: root.cSurface
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "󰅶"
+                                        color: root.cInk
+                                        font.pixelSize: 7
+                                        font.family: "JetBrainsMono Nerd Font"
+                                    }
+                                }
                             }
                         }
 
@@ -2731,7 +2765,25 @@ ShellRoot {
                         font.pixelSize: 13
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
-                        x: root.mediaPlaying ? (compactMediaRow.x + compactMediaRow.implicitWidth + 8) : (parent.width - implicitWidth - ((root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0)) / 2
+                        x: {
+                            var cafe = root.caffeineActive ? (caffeineGlyph.implicitWidth + 5) : 0
+                            if (root.mediaPlaying)
+                                return compactMediaRow.x + compactMediaRow.implicitWidth + 8 + cafe
+                            var extra = (root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0
+                            return (parent.width - implicitWidth - extra + cafe) / 2
+                        }
+                        y: (parent.height - implicitHeight) / 2
+                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    }
+                    Text {
+                        id: caffeineGlyph
+                        visible: opacity > 0.01
+                        opacity: (root.caffeineActive && !root.hoverExpanded && !root.panelOpen && !root.osdMode) ? 1 : 0
+                        text: "󰅶"
+                        color: root.cAccent
+                        font.pixelSize: 12
+                        font.family: "JetBrainsMono Nerd Font"
+                        x: clockLabel.x - implicitWidth - 5
                         y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
@@ -2744,7 +2796,8 @@ ShellRoot {
                         x: {
                             if (!root.mediaPlaying) return 12
                             var extra = (root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0
-                            var total = implicitWidth + 8 + clockLabel.implicitWidth + extra
+                            var cafe = root.caffeineActive ? (caffeineGlyph.implicitWidth + 5) : 0
+                            var total = implicitWidth + 8 + cafe + clockLabel.implicitWidth + extra
                             return (compactLayer.width - total) / 2
                         }
                         y: (parent.height - implicitHeight) / 2

@@ -93,6 +93,7 @@ ColumnLayout {
                     { keys: "Super + Shift + P", desc: "Toggle pseudo-tiling" },
                     { keys: "Super + T", desc: "Toggle touchpad" },
                     { keys: "Super + L", desc: "Lock session" },
+                    { keys: "Super + C", desc: "Toggle caffeine mode" },
                     { keys: "Super + H", desc: "Toggle keybinds" },
                     { keys: "Super + Space", desc: "Toggle deck" },
                     { keys: "Super + Shift + Space", desc: "Toggle island visibility" },

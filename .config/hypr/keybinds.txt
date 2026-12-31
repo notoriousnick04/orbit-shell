@@ -38,5 +38,6 @@ Media / System
   Super + P                  Cycle power profile
   Super + T                  Toggle touchpad
   Super + L                  Lock session
+  Super + C                  Toggle caffeine mode
   Super + M                  Exit / shutdown menu
   Power Button               Toggle power menu

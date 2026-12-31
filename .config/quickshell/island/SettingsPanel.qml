@@ -31,6 +31,7 @@ RowLayout {
         else if (i === 3) shellRoot.toggleTouchpadField("tap_to_click")
         else if (i === 4) shellRoot.toggleTouchpadField("natural_scroll")
         else if (i === 5) shellRoot.toggleTouchpadField("auto_disable")
+        else if (i === 7) shellRoot.toggleCaffeine()
         else if (i === 8) shellRoot.togglePasswordlessSudo()
     }
     focus: shellRoot.settingsOpen && !(shellRoot.settingsSection === "network" && shellRoot.wifiPasswordSsid !== "")
@@ -1253,30 +1254,57 @@ RowLayout {
                 }
             }
 
-            // 7 — Idle & lid
+            // 7 — Idle, lid & caffeine
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 76
                 radius: 12
                 color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 7)
                     ? shellRoot.cAccentSoft
-                    : shellRoot.cSurfaceRaised
+                    : (idleCardMa.containsMouse ? shellRoot.cHover : shellRoot.cSurfaceRaised)
                 border.width: 1
                 border.color: (shellRoot.settingsFocus === "content" && shellRoot.settingsSystemIndex === 7) ? shellRoot.cAccentLine : shellRoot.cBorder
                 Behavior on color { ColorAnimation { duration: 120 } }
                 MouseArea {
+                    id: idleCardMa
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 7 }
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { shellRoot.settingsFocus = "content"; shellRoot.settingsSystemIndex = 7; shellRoot.toggleCaffeine() }
                 }
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
-                    anchors.topMargin: 9
-                    anchors.bottomMargin: 9
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
                     spacing: 2
-                    Text { text: "Idle & lid"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text { text: "Idle & lid"; color: shellRoot.cText; font.pixelSize: 13; font.family: "JetBrainsMono Nerd Font" }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: shellRoot.caffeineActive ? "Caffeine on" : "Caffeine off"
+                            color: shellRoot.caffeineActive ? shellRoot.cAccent : shellRoot.cTextMuted
+                            font.pixelSize: 9
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                        Rectangle {
+                            width: 34
+                            height: 20
+                            radius: 10
+                            color: shellRoot.caffeineActive ? shellRoot.cAccent : shellRoot.cBorderStrong
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                            Rectangle {
+                                width: 14; height: 14; radius: 7
+                                y: 3
+                                x: shellRoot.caffeineActive ? parent.width - width - 3 : 3
+                                color: shellRoot.cToggleKnobSystem
+                                Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            }
+                        }
+                    }
                     Text {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
