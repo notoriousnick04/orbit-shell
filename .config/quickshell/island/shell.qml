@@ -301,6 +301,9 @@ ShellRoot {
     property bool lidInitialized: false
     property bool caffeineActive: false
     property bool caffeineRestoring: true
+    readonly property string caffeineIcon: "󰅶"
+    readonly property string sudoIcon: "󰒘"
+    readonly property int compactBadgeGap: 5
     readonly property int idleDimTimeout: powerAc ? 150 : 60
     readonly property int idleDpmsTimeout: powerAc ? 300 : 120
     readonly property int idleLockTimeout: powerAc ? 600 : 180
@@ -2182,7 +2185,7 @@ ShellRoot {
                 id: hoverDelay
                 interval: 140
                 repeat: false
-                onTriggered: if (hoverHandler.hovered && !root.panelOpen && !root.osdMode) { root.hoverExpanded = true; root.refreshWifiStatus() }
+                onTriggered: if (hoverHandler.hovered && !root.panelOpen && !root.osdMode) { root.hoverExpanded = true; root.refreshWifiStatus(); root.refreshPasswordlessSudo() }
             }
 
             // Status row + workspace glyph stack
@@ -2334,6 +2337,24 @@ ShellRoot {
                                     onClicked: root.cyclePowerProfile()
                                 }
                                 Rectangle {
+                                    visible: root.passwordlessSudo && root.hoverExpanded && !root.panelOpen && !root.osdMode
+                                    width: 13
+                                    height: 13
+                                    radius: 7
+                                    anchors.horizontalCenter: parent.left
+                                    anchors.verticalCenter: parent.top
+                                    color: root.cAccent
+                                    border.width: 1
+                                    border.color: root.cSurface
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: root.sudoIcon
+                                        color: root.cInk
+                                        font.pixelSize: 7
+                                        font.family: "JetBrainsMono Nerd Font"
+                                    }
+                                }
+                                Rectangle {
                                     visible: root.caffeineActive && root.hoverExpanded && !root.panelOpen && !root.osdMode
                                     width: 13
                                     height: 13
@@ -2345,7 +2366,7 @@ ShellRoot {
                                     border.color: root.cSurface
                                     Text {
                                         anchors.centerIn: parent
-                                        text: "󰅶"
+                                        text: root.caffeineIcon
                                         color: root.cInk
                                         font.pixelSize: 7
                                         font.family: "JetBrainsMono Nerd Font"
@@ -2837,6 +2858,7 @@ ShellRoot {
                 Item {
                     id: compactLayer
                     anchors.fill: parent
+                    readonly property real badgeWidth: compactBadgeRow.badgeWidth
 
                     Text {
                         id: clockLabel
@@ -2848,26 +2870,48 @@ ShellRoot {
                         font.family: "JetBrainsMono Nerd Font"
                         font.bold: true
                         x: {
-                            var cafe = root.caffeineActive ? (caffeineGlyph.implicitWidth + 5) : 0
+                            var badges = compactLayer.badgeWidth
                             if (root.mediaPlaying)
-                                return compactMediaRow.x + compactMediaRow.implicitWidth + 8 + cafe
+                                return compactMediaRow.x + compactMediaRow.implicitWidth + 8 + badges
                             var extra = (root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0
-                            return (parent.width - implicitWidth - extra + cafe) / 2
+                            return (parent.width - implicitWidth - extra + badges) / 2
                         }
                         y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: root.morphFadeDuration; easing.type: Easing.OutCubic } }
                     }
-                    Text {
-                        id: caffeineGlyph
+                    Row {
+                        id: compactBadgeRow
+                        readonly property real badgeWidth: {
+                            var w = 0
+                            if (root.passwordlessSudo) w += sudoCompactGlyph.implicitWidth + root.compactBadgeGap
+                            if (root.caffeineActive) w += caffeineCompactGlyph.implicitWidth + root.compactBadgeGap
+                            return w
+                        }
                         visible: opacity > 0.01
-                        opacity: (root.caffeineActive && !root.hoverExpanded && !root.panelOpen && !root.osdMode) ? 1 : 0
-                        text: "󰅶"
-                        color: root.cAccent
-                        font.pixelSize: 12
-                        font.family: "JetBrainsMono Nerd Font"
-                        x: clockLabel.x - implicitWidth - 5
+                        opacity: ((root.passwordlessSudo || root.caffeineActive) && !root.hoverExpanded && !root.panelOpen && !root.osdMode) ? 1 : 0
+                        spacing: root.compactBadgeGap
+                        x: clockLabel.x - implicitWidth - root.compactBadgeGap
                         y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                        Text {
+                            id: sudoCompactGlyph
+                            visible: root.passwordlessSudo
+                            text: root.sudoIcon
+                            color: root.cAccent
+                            font.pixelSize: 12
+                            font.family: "JetBrainsMono Nerd Font"
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            id: caffeineCompactGlyph
+                            visible: root.caffeineActive
+                            text: root.caffeineIcon
+                            color: root.cAccent
+                            font.pixelSize: 12
+                            font.family: "JetBrainsMono Nerd Font"
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                     // Compact media indicator (when playing, not hovered)
                     Row {
@@ -2878,9 +2922,8 @@ ShellRoot {
                         x: {
                             if (!root.mediaPlaying) return 12
                             var extra = (root.hasBattery && root.batteryCharging) ? (6 + chargingBolt.implicitWidth) : 0
-                            var cafe = root.caffeineActive ? (caffeineGlyph.implicitWidth + 5) : 0
-                            var total = implicitWidth + 8 + cafe + clockLabel.implicitWidth + extra
-                            return (compactLayer.width - total) / 2
+                            var payload = implicitWidth + 8 + compactLayer.badgeWidth + clockLabel.implicitWidth + extra
+                            return (compactLayer.width - payload) / 2
                         }
                         y: (parent.height - implicitHeight) / 2
                         Behavior on opacity { NumberAnimation { duration: root.morphFadeDuration; easing.type: Easing.OutCubic } }
@@ -3219,6 +3262,7 @@ ShellRoot {
 
     Component.onCompleted: {
         root.refreshStatusNow()
+        root.refreshPasswordlessSudo()
         batteryStatusProc.running = true
         root.resetIdleMonitors()
     }

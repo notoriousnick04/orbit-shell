@@ -14,7 +14,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - **Hyprland** (`.config/hypr/hyprland.lua`) — keybinds, layout, animations, autostart
 - **Quickshell island** (`.config/quickshell/island/shell.qml`) — dynamic island (clock, media, battery/volume/brightness rings, launcher, wallpaper picker, settings, notifications popup, OSD, polkit prompt); arc rings come from the shared `Ring.qml`
 - **Deck dashboard** (`.config/quickshell/island/DeckPanel.qml`) — bottom dashboard overlay (clock, power profile + live watts + fan/CPU temp band, island-style arc-ring CPU/MEM/BAT gauges + top processes + per-core capsule graph, network rates + mirrored rx/tx capsule history); lazy-loaded, unloaded when closed
-- **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password
+- **Passwordless sudo toggle** (`scripts/toggle-sudo.sh`) — enable/disable the `99-nopasswd-<user>` sudoers drop-in; uses the in-shell polkit prompt for the password, shows a shield indicator on the compact island and expanded power ring while active
 - **Automatic power profiles** (`scripts/power-autoswitch.py`) — follows AC and battery state via `power-profiles-daemon`; `Super + P` cycles with a manual override cleared on the next power-source change
 - **Battery care** (`scripts/battery-care.py`) — 60/80/100 charge limit, health and cycle readout in Settings → System; re-applied at Hyprland start
 - **Idle, lid and lock** — Quickshell `WlSessionLock` + PAM lock screen (`Super + L`), AC/battery idle chain dim → DPMS off → lock → suspend, paused while media plays; lid locks and suspends on battery, stays locked/awake on AC
