@@ -2060,8 +2060,6 @@ ShellRoot {
             bottomLeftRadius: bottomCornerRadius
             bottomRightRadius: bottomCornerRadius
             color: root.cSurface
-            border.color: root.osdMode ? root.cAccent : (root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong))
-            border.width: root.osdMode ? 1 : (root.mediaPlaying ? 2 : 1)
             clip: true
 
             // Media backdrop: accent wash only; the artwork stays on the fixed vinyl disc.
@@ -2097,6 +2095,25 @@ ShellRoot {
                     GradientStop { position: 0.78; color: Qt.rgba(1, 1, 1, 0) }
                     GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.12) }
                 }
+            }
+
+            // Outline redrawn taller and shifted up so the top edge is clipped off
+            // against the screen edge, leaving only the sides and rounded bottom.
+            Rectangle {
+                id: pillBorder
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.topMargin: -12
+                anchors.bottom: parent.bottom
+                radius: 0
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomLeftRadius: parent.bottomLeftRadius
+                bottomRightRadius: parent.bottomRightRadius
+                color: "transparent"
+                border.color: root.osdMode ? root.cAccent : (root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong))
+                border.width: root.osdMode ? 1 : (root.mediaPlaying ? 2 : 1)
             }
 
             implicitWidth: root.osdMode ? root.pillOsdWidth
