@@ -319,7 +319,7 @@ PanelWindow {
             id: panel
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: win.bottomMargin + (1 - win.reveal) * (height + win.bottomMargin + 16)
+            anchors.bottomMargin: win.bottomMargin - (1 - win.reveal) * (height + win.bottomMargin + 16)
             width: win.panelW
             height: win.panelH
             opacity: win.reveal

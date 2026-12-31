@@ -29,7 +29,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 ## Features
 
 - Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
-- Bottom Deck dashboard (`Super + Space`): clock, power profile + live watts + fan/CPU temperature band, island-style arc-ring CPU/MEM/BAT gauges with top processes and per-core capsule graph, network throughput with mirrored 20-sample rx/tx capsule history — slide/fade reveal, `Esc` or backdrop click to close, samples only while open
+- Bottom Deck dashboard (`Super + Space`): clock, power profile + live watts + fan/CPU temperature band, island-style arc-ring CPU/MEM/BAT gauges with top processes and per-core capsule graph, network throughput with mirrored 20-sample rx/tx capsule history — slides up from the bottom edge with fade reveal, `Esc` or backdrop click to close, samples only while open
 - Shared accent-derived glass theme across the island and every panel: layered translucent surfaces, accent borders/glow, unified spacing and OutCubic motion; follows the active accent live
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
