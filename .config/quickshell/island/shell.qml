@@ -460,8 +460,8 @@ ShellRoot {
     readonly property int pillCompactIdleChargingWidth: 156
     readonly property int pillCompactPlayingWidth: 236
     readonly property int pillCompactPlayingChargingWidth: 250
-    readonly property int pillCompactIdleHeight: 35
-    readonly property int pillCompactPlayingHeight: 40
+    readonly property int pillCompactIdleHeight: 30
+    readonly property int pillCompactPlayingHeight: 36
     // Shared notch geometry: flush to the top edge, reserve the tallest compact
     // height in Hyprland so the work area never shifts with island state.
     readonly property int notchGap: 0
@@ -505,7 +505,7 @@ ShellRoot {
     readonly property int morphDuration: 240
     readonly property int morphEase: Easing.OutCubic
     readonly property int expandedContentTop: (pillExpandedVerticalPadding / 2) - 5
-    readonly property int compactStatusTop: 5
+    readonly property int compactStatusTop: 3
     readonly property int compactStatusHeight: 18
     readonly property int ringSize: 30
     readonly property int mediaGap: 10
@@ -2138,8 +2138,7 @@ ShellRoot {
             }
 
             // Status row + workspace glyph stack
-            // Compact: fixed 18px status row + 2px gap + 6px glyphs = 26px,
-            // centered in the 36px pill => 5px padding top and bottom.
+            // Compact: fixed 18px status row at compactStatusTop, 0.5px gap, 5px glyphs.
             // Expanded: keeps the original centered status row with implicit sizing.
             Item {
                 id: statusRow
@@ -2940,7 +2939,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
-                anchors.bottomMargin: 5
+                anchors.bottomMargin: 3
                 height: 2.5
                 visible: root.mediaPlaying && !root.panelOpen && !root.hoverExpanded && !root.osdMode
                 Rectangle {
@@ -2962,7 +2961,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
-                anchors.bottomMargin: 3
+                anchors.bottomMargin: 1
                 height: 10
                 enabled: !root.hoverExpanded && root.mediaPlaying && !root.panelOpen && !root.osdMode && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
                 hoverEnabled: enabled
