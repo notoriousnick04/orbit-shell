@@ -34,8 +34,8 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.config({
     general = {
         gaps_in  = 3,
-        -- No top outer gap: tiled windows sit flush under the reserved notch strip.
-        gaps_out = { top = 0, right = 8, bottom = 8, left = 8 },
+        -- Small top outer gap so windows never touch the notch border.
+        gaps_out = { top = 4, right = 8, bottom = 8, left = 8 },
         border_size = 0,
 
         col = {

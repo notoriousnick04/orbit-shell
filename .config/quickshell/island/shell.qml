@@ -2919,7 +2919,7 @@ ShellRoot {
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.hoverExpanded ? (root.expandedContentTop + root.ringSize + (root.mediaActive ? root.mediaGap + root.mediaCardHeight : 0) + 4) : (root.compactStatusTop + root.compactStatusHeight + 0.5)
+                y: root.hoverExpanded ? (root.expandedContentTop + root.ringSize + (root.mediaActive ? root.mediaGap + root.mediaCardHeight : 0) + 4) : (root.compactStatusTop + root.compactStatusHeight - 1.5)
                 height: 5
                 spacing: 4
                 visible: !root.panelOpen && !root.osdMode && !(root.mediaPlaying && !root.hoverExpanded) && Hyprland.workspaces.values.length > 0
@@ -2957,7 +2957,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
-                anchors.bottomMargin: 2
+                anchors.bottomMargin: 3
                 height: 2.5
                 visible: root.mediaPlaying && !root.panelOpen && !root.hoverExpanded && !root.osdMode
                 Rectangle {
@@ -2979,7 +2979,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
-                anchors.bottomMargin: 0
+                anchors.bottomMargin: 1
                 height: 10
                 enabled: !root.hoverExpanded && root.mediaPlaying && !root.panelOpen && !root.osdMode && root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
                 hoverEnabled: enabled
