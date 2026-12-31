@@ -253,13 +253,20 @@ Item {
             font.family: "JetBrainsMono Nerd Font"
         }
 
-        GridView {
-            id: wallhavenGrid
+        Item {
+            id: wallhavenWrap
             Layout.fillWidth: true
             visible: shellRoot.wallpaperDownloadMode && shellRoot.wallhavenResults.length > 0
             enabled: visible
-            Layout.preferredHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
-            implicitHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            Layout.preferredHeight: visible ? Math.min(wallhavenGrid.contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            implicitHeight: visible ? Math.min(wallhavenGrid.contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+
+        GridView {
+            id: wallhavenGrid
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: parent.width - 12
             cellWidth: Math.floor(width / shellRoot.wallpaperGridColumns)
             cellHeight: shellRoot.wallpaperGridCellHeight
             clip: true
@@ -388,6 +395,16 @@ Item {
             }
         }
 
+            OrbitScrollBar {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 5
+                flick: wallhavenGrid
+                theme: shellRoot
+            }
+        }
+
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 124
@@ -425,13 +442,20 @@ Item {
             }
         }
 
-        GridView {
-            id: wallGrid
+        Item {
+            id: wallWrap
             Layout.fillWidth: true
             visible: !shellRoot.wallpaperDownloadMode && shellRoot.wallpaperFiles.length > 0
             enabled: visible
-            Layout.preferredHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
-            implicitHeight: visible ? Math.min(contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            Layout.preferredHeight: visible ? Math.min(wallGrid.contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+            implicitHeight: visible ? Math.min(wallGrid.contentHeight, shellRoot.wallpaperGridMaxHeight) : 0
+
+        GridView {
+            id: wallGrid
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: parent.width - 12
             cellWidth: Math.floor(width / shellRoot.wallpaperGridColumns)
             cellHeight: shellRoot.wallpaperGridCellHeight
             clip: true
@@ -595,6 +619,16 @@ Item {
                         onClicked: shellRoot.setWallpaper(modelData)
                     }
                 }
+            }
+        }
+
+            OrbitScrollBar {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 5
+                flick: wallGrid
+                theme: shellRoot
             }
         }
 

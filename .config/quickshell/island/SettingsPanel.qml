@@ -464,13 +464,17 @@ RowLayout {
 
             Rectangle { Layout.fillWidth: true; height: 1; color: shellRoot.cBorder }
 
-            ListView {
-                id: wifiList
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: false
                 Layout.preferredHeight: settingsCol.snappedListHeight(shellRoot.wifiNetworks.length)
                 implicitHeight: settingsCol.snappedListHeight(shellRoot.wifiNetworks.length)
-                clip: true
+                spacing: 7
+
+                ListView {
+                    id: wifiList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
                 spacing: shellRoot.settingsListRowSpacing
                 boundsBehavior: Flickable.StopAtBounds
                 model: shellRoot.wifiNetworks
@@ -513,6 +517,14 @@ RowLayout {
                         onEntered: shellRoot.settingsNetIndex = index
                         onClicked: shellRoot.wifiActivateNetwork(modelData)
                     }
+                }
+                }
+
+                OrbitScrollBar {
+                    Layout.preferredWidth: 5
+                    Layout.fillHeight: true
+                    flick: wifiList
+                    theme: shellRoot
                 }
             }
             Text { visible: shellRoot.wifiNetworks.length === 0; text: shellRoot.wifiEnabled ? "No networks found" : "Wi-Fi is off"; color: shellRoot.cTextFaint; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
@@ -562,13 +574,17 @@ RowLayout {
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: shellRoot.cBorder }
 
-            ListView {
-                id: btList
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: false
                 Layout.preferredHeight: settingsCol.snappedListHeight(shellRoot.btDevices.length)
                 implicitHeight: settingsCol.snappedListHeight(shellRoot.btDevices.length)
-                clip: true
+                spacing: 7
+
+                ListView {
+                    id: btList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
                 spacing: shellRoot.settingsListRowSpacing
                 boundsBehavior: Flickable.StopAtBounds
                 model: shellRoot.btDevices
@@ -608,6 +624,14 @@ RowLayout {
                             else shellRoot.runCmd("bluetoothctl connect " + modelData.mac)
                         }
                     }
+                }
+                }
+
+                OrbitScrollBar {
+                    Layout.preferredWidth: 5
+                    Layout.fillHeight: true
+                    flick: btList
+                    theme: shellRoot
                 }
             }
             Text { visible: shellRoot.btDevices.length > 0; text: "Left click connect · Right click disconnect"; color: shellRoot.cTextFaint; font.pixelSize: 10; font.family: "JetBrainsMono Nerd Font" }

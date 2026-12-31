@@ -89,12 +89,17 @@ ColumnLayout {
         }
     }
 
-    ListView {
-        id: appList
+    RowLayout {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, shellRoot.launcherListMaxHeight)
-        implicitHeight: Math.min(contentHeight, shellRoot.launcherListMaxHeight)
-        clip: true
+        Layout.preferredHeight: Math.min(appList.contentHeight, shellRoot.launcherListMaxHeight)
+        implicitHeight: Math.min(appList.contentHeight, shellRoot.launcherListMaxHeight)
+        spacing: 7
+
+        ListView {
+            id: appList
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
         spacing: shellRoot.launcherRowSpacing
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
@@ -198,6 +203,14 @@ ColumnLayout {
                 onEntered: shellRoot.selectedIndex = index
                 onClicked: { shellRoot.selectedIndex = index; shellRoot.launchSelected() }
             }
+        }
+        }
+
+        OrbitScrollBar {
+            Layout.preferredWidth: 5
+            Layout.fillHeight: true
+            flick: appList
+            theme: shellRoot
         }
     }
 

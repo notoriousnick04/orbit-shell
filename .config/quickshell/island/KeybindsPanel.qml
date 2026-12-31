@@ -12,7 +12,33 @@ ColumnLayout {
     property bool keybindsShown: false
     focus: shellRoot.keybindsOpen
     function focusPanel() { forceActiveFocus() }
+    function scrollByRows(delta) {
+        var maxY = Math.max(0, kbFlick.contentHeight - kbFlick.height)
+        var step = shellRoot.keybindsRowHeight + shellRoot.keybindsRowSpacing
+        kbFlick.contentY = Math.max(0, Math.min(maxY, kbFlick.contentY + delta * step))
+    }
     Keys.onEscapePressed: shellRoot.closeKeybinds()
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Up) {
+            scrollByRows(-1)
+            event.accepted = true
+        } else if (event.key === Qt.Key_Down) {
+            scrollByRows(1)
+            event.accepted = true
+        } else if (event.key === Qt.Key_PageUp) {
+            scrollByRows(-5)
+            event.accepted = true
+        } else if (event.key === Qt.Key_PageDown) {
+            scrollByRows(5)
+            event.accepted = true
+        } else if (event.key === Qt.Key_Home) {
+            kbFlick.contentY = 0
+            event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+            kbFlick.contentY = Math.max(0, kbFlick.contentHeight - kbFlick.height)
+            event.accepted = true
+        }
+    }
     Component.onCompleted: { if (visible) keybindsShown = true; focusPanel() }
     onVisibleChanged: {
         if (visible) focusPanel()
@@ -160,47 +186,11 @@ ColumnLayout {
         }
     }
 
-    // Slim scrollbar: track appears only when the list overflows, thumb is draggable.
-    Rectangle {
-        id: kbScrollTrack
-        visible: kbFlick.contentHeight > kbFlick.height
-        Layout.preferredWidth: 5
-        Layout.fillHeight: true
-        radius: width / 2
-        color: shellRoot.cSurfaceInset
-        opacity: (kbFlick.moving || kbFlick.flicking || kbScrollInput.containsMouse) ? 1 : 0.85
-        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-
-        Rectangle {
-            id: kbScrollThumb
-            width: parent.width
-            radius: width / 2
-            height: Math.max(28, kbScrollTrack.height * kbFlick.height / Math.max(1, kbFlick.contentHeight))
-            y: {
-                var maxY = Math.max(1, kbFlick.contentHeight - kbFlick.height)
-                var travel = Math.max(0, kbScrollTrack.height - height)
-                return travel * Math.max(0, Math.min(1, kbFlick.contentY / maxY))
-            }
-            color: kbScrollInput.containsMouse ? shellRoot.cAccent : shellRoot.cAccentLine
-            Behavior on color { ColorAnimation { duration: 120 } }
-
-            MouseArea {
-                id: kbScrollInput
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.LeftButton
-                cursorShape: Qt.PointingHandCursor
-                function scrollToY(mouseY) {
-                    var travel = Math.max(0, kbScrollTrack.height - kbScrollThumb.height)
-                    var maxY = Math.max(0, kbFlick.contentHeight - kbFlick.height)
-                    if (travel <= 0 || maxY <= 0) return
-                    var target = Math.max(0, Math.min(travel, mouseY - kbScrollThumb.height / 2))
-                    kbFlick.contentY = target / travel * maxY
-                }
-                onPressed: (mouse) => scrollToY(mouse.y)
-                onPositionChanged: (mouse) => { if (pressed) scrollToY(mouse.y) }
-            }
+        OrbitScrollBar {
+            Layout.preferredWidth: 5
+            Layout.fillHeight: true
+            flick: kbFlick
+            theme: shellRoot
         }
-    }
     }
 }

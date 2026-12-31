@@ -34,6 +34,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
 - Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets, a custom hex field and the night-light toggle; System has battery limit/health, power profile + watts, touchpad controls, thermals, idle/lid summary and passwordless sudo
+- Shared slim scrollbar (`OrbitScrollBar.qml`) on overflowing island surfaces — launcher results, wallpaper grids, keybinds, and Settings Wi‑Fi/Bluetooth lists; thumb is draggable and Up/Down arrows scroll or navigate the list when focused
 - Notification popups (flush top-right corner; pruned after ~5 s)
 - Media controls (MPRIS)
 - Automatic power modes: performance while charging, balanced on battery, power-saver below 20%; expanded-island power ring and Deck band show the active profile, manual override and live draw
@@ -107,7 +108,7 @@ You can also run commands directly:
 - `Super + T` — toggle touchpad with island OSD
 - `Super + L` — lock session
 - `Super + C` — toggle caffeine mode (blocks idle dim/lock/suspend and lid suspend; persistent state)
-- `Super + H` — toggle keybinds panel (shows 9 rows at a time; the full list scrolls with a slim draggable scrollbar on the right when it overflows)
+- `Super + H` — toggle keybinds panel (shows 9 rows at a time; the full list scrolls with the shared slim scrollbar and Up/Down/PageUp/PageDown/Home/End keys)
 - `Super + W` — close window
 - `Super + F` — fullscreen
 - `Super + M` — exit/shutdown menu command
