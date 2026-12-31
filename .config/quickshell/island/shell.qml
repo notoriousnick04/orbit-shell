@@ -502,8 +502,9 @@ ShellRoot {
 
     // Morph + animation tokens. Expanded height is laid out from these, never
     // from the animated pill height, so content geometry stays stable mid-morph.
-    readonly property int morphDuration: 240
-    readonly property int morphEase: Easing.OutCubic
+    readonly property int morphDuration: 300
+    readonly property int morphEase: Easing.OutQuint
+    readonly property int morphFadeDuration: 180
     readonly property int expandedContentTop: (pillExpandedVerticalPadding / 2) - 5
     readonly property int compactStatusTop: 1
     readonly property int compactStatusHeight: 18
@@ -2078,7 +2079,7 @@ ShellRoot {
                     GradientStop { position: 0.42; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.04) }
                     GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.20) }
                 }
-                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
             }
 
             // Glass sheen: top highlight fading into the panel body.
@@ -2149,7 +2150,7 @@ ShellRoot {
             }
             Timer {
                 id: hoverDelay
-                interval: 220
+                interval: 140
                 repeat: false
                 onTriggered: if (hoverHandler.hovered && !root.panelOpen && !root.osdMode) { root.hoverExpanded = true; root.refreshWifiStatus() }
             }
@@ -2166,7 +2167,10 @@ ShellRoot {
                 height: root.hoverExpanded ? statusLayout.implicitHeight : root.compactStatusHeight
                 visible: !root.panelOpen && !root.osdMode
                 opacity: (!root.panelOpen && !root.osdMode) ? 1 : 0
-                Behavior on opacity { enabled: !root.panelOpen && !root.osdMode; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                Behavior on y { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+                Behavior on width { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+                Behavior on height { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+                Behavior on opacity { enabled: !root.panelOpen && !root.osdMode; NumberAnimation { duration: root.morphFadeDuration; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     id: statusLayout
@@ -2327,6 +2331,8 @@ ShellRoot {
                             height: root.mediaCardHeight
                             visible: root.mediaActive
                             opacity: root.expandReveal
+                            scale: 0.97 + 0.03 * root.expandReveal
+                            transform: Translate { y: (1 - root.expandReveal) * 8 }
 
                             Row {
                                 width: parent.width
@@ -2605,7 +2611,7 @@ ShellRoot {
                                         transform: Translate { y: (1 - deckTitle.reveal) * 6 }
                                         SequentialAnimation {
                                             id: deckTitleAnim
-                                            NumberAnimation { target: deckTitle; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+                                            NumberAnimation { target: deckTitle; property: "reveal"; from: 0; to: 1; duration: 300; easing.type: Easing.OutQuint }
                                         }
                                     }
                                     Item { width: 1; height: 3 }
@@ -2623,7 +2629,7 @@ ShellRoot {
                                         transform: Translate { y: (1 - deckArtist.reveal) * 6 }
                                         SequentialAnimation {
                                             id: deckArtistAnim
-                                            NumberAnimation { target: deckArtist; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+                                            NumberAnimation { target: deckArtist; property: "reveal"; from: 0; to: 1; duration: 320; easing.type: Easing.OutQuint }
                                         }
                                     }
                                     Connections {
@@ -2819,7 +2825,7 @@ ShellRoot {
                             return (parent.width - implicitWidth - extra + cafe) / 2
                         }
                         y: (parent.height - implicitHeight) / 2
-                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: root.morphFadeDuration; easing.type: Easing.OutCubic } }
                     }
                     Text {
                         id: caffeineGlyph
@@ -2847,7 +2853,7 @@ ShellRoot {
                             return (compactLayer.width - total) / 2
                         }
                         y: (parent.height - implicitHeight) / 2
-                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: root.morphFadeDuration; easing.type: Easing.OutCubic } }
 
                         // Compact equalizer — five gradient capsules with desynced wave motion.
                         Item {
@@ -2922,7 +2928,9 @@ ShellRoot {
                 y: root.hoverExpanded ? (root.expandedContentTop + root.ringSize + (root.mediaActive ? root.mediaGap + root.mediaCardHeight : 0) + 4) : (root.compactStatusTop + root.compactStatusHeight - 1.5)
                 height: 5
                 spacing: 4
-                visible: !root.panelOpen && !root.osdMode && !(root.mediaPlaying && !root.hoverExpanded) && Hyprland.workspaces.values.length > 0
+                opacity: (!root.panelOpen && !root.osdMode && !(root.mediaPlaying && !root.hoverExpanded) && Hyprland.workspaces.values.length > 0) ? 1 : 0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: root.morphFadeDuration; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
                 Repeater {
                     model: Hyprland.workspaces
