@@ -68,17 +68,24 @@ ColumnLayout {
 
     Rectangle { Layout.fillWidth: true; height: 1; color: shellRoot.cBorder }
 
-    Flickable {
+    RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        contentHeight: kbList.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        spacing: 7
 
-        Column {
-            id: kbList
-            width: parent.width
-            spacing: shellRoot.keybindsRowSpacing
+        Flickable {
+            id: kbFlick
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: kbList.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: kbList
+                width: kbFlick.width
+                spacing: shellRoot.keybindsRowSpacing
 
             Repeater {
                 model: [
@@ -151,5 +158,49 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    // Slim scrollbar: track appears only when the list overflows, thumb is draggable.
+    Rectangle {
+        id: kbScrollTrack
+        visible: kbFlick.contentHeight > kbFlick.height
+        Layout.preferredWidth: 5
+        Layout.fillHeight: true
+        radius: width / 2
+        color: shellRoot.cSurfaceInset
+        opacity: (kbFlick.moving || kbFlick.flicking || kbScrollInput.containsMouse) ? 1 : 0.85
+        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+        Rectangle {
+            id: kbScrollThumb
+            width: parent.width
+            radius: width / 2
+            height: Math.max(28, kbScrollTrack.height * kbFlick.height / Math.max(1, kbFlick.contentHeight))
+            y: {
+                var maxY = Math.max(1, kbFlick.contentHeight - kbFlick.height)
+                var travel = Math.max(0, kbScrollTrack.height - height)
+                return travel * Math.max(0, Math.min(1, kbFlick.contentY / maxY))
+            }
+            color: kbScrollInput.containsMouse ? shellRoot.cAccent : shellRoot.cAccentLine
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            MouseArea {
+                id: kbScrollInput
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton
+                cursorShape: Qt.PointingHandCursor
+                function scrollToY(mouseY) {
+                    var travel = Math.max(0, kbScrollTrack.height - kbScrollThumb.height)
+                    var maxY = Math.max(0, kbFlick.contentHeight - kbFlick.height)
+                    if (travel <= 0 || maxY <= 0) return
+                    var target = Math.max(0, Math.min(travel, mouseY - kbScrollThumb.height / 2))
+                    kbFlick.contentY = target / travel * maxY
+                }
+                onPressed: (mouse) => scrollToY(mouse.y)
+                onPositionChanged: (mouse) => { if (pressed) scrollToY(mouse.y) }
+            }
+        }
+    }
     }
 }

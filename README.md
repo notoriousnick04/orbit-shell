@@ -107,7 +107,7 @@ You can also run commands directly:
 - `Super + T` — toggle touchpad with island OSD
 - `Super + L` — lock session
 - `Super + C` — toggle caffeine mode (blocks idle dim/lock/suspend and lid suspend; session-scoped state)
-- `Super + H` — toggle keybinds panel
+- `Super + H` — toggle keybinds panel (shows 9 rows at a time; the full list scrolls with a slim draggable scrollbar on the right when it overflows)
 - `Super + W` — close window
 - `Super + F` — fullscreen
 - `Super + M` — exit/shutdown menu command
