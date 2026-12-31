@@ -460,14 +460,14 @@ ShellRoot {
     readonly property int pillCompactIdleChargingWidth: 156
     readonly property int pillCompactPlayingWidth: 236
     readonly property int pillCompactPlayingChargingWidth: 250
-    readonly property int pillCompactIdleHeight: 30
-    readonly property int pillCompactPlayingHeight: 36
+    readonly property int pillCompactIdleHeight: 28
+    readonly property int pillCompactPlayingHeight: 32
     // Shared notch geometry: flush to the top edge, reserve the tallest compact
     // height in Hyprland so the work area never shifts with island state.
     readonly property int notchGap: 0
     readonly property int notchReservedHeight: pillCompactPlayingHeight
     readonly property int pillExpandedIdleWidth: 340
-    readonly property int pillExpandedMediaWidth: 520
+    readonly property int pillExpandedMediaWidth: 760
     readonly property int pillExpandedMinHeight: 52
     readonly property int pillExpandedVerticalPadding: 24
     readonly property int pillLauncherWidth: 520
@@ -505,14 +505,12 @@ ShellRoot {
     readonly property int morphDuration: 240
     readonly property int morphEase: Easing.OutCubic
     readonly property int expandedContentTop: (pillExpandedVerticalPadding / 2) - 5
-    readonly property int compactStatusTop: 3
+    readonly property int compactStatusTop: 2
     readonly property int compactStatusHeight: 18
     readonly property int ringSize: 30
     readonly property int mediaGap: 10
-    readonly property int mediaCardWidth: 480
-    readonly property int mediaCardHeight: 144
     readonly property int pillExpandedIdleHeight: ringSize + pillExpandedVerticalPadding
-    readonly property int pillExpandedMediaHeight: ringSize + mediaGap + mediaCardHeight + pillExpandedVerticalPadding
+    readonly property int pillExpandedMediaHeight: pillCompactPlayingHeight
     property real expandReveal: (hoverExpanded && !panelOpen && !osdMode) ? 1 : 0
     Behavior on expandReveal { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
 
@@ -2052,7 +2050,7 @@ ShellRoot {
             id: pill
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            property real bottomCornerRadius: ((root.panelOpen || root.hoverExpanded) && !root.osdMode) ? root.pillRadiusExpanded : height / 2
+            property real bottomCornerRadius: ((root.panelOpen || (root.hoverExpanded && !root.mediaActive)) && !root.osdMode) ? root.pillRadiusExpanded : height / 2
             Behavior on bottomCornerRadius { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
             radius: 0
             topLeftRadius: 0
@@ -2163,9 +2161,9 @@ ShellRoot {
                 y: root.hoverExpanded ? root.expandedContentTop : root.compactStatusTop
                 width: root.hoverExpanded ? statusLayout.implicitWidth : pill.width
                 height: root.hoverExpanded ? statusLayout.implicitHeight : root.compactStatusHeight
-                visible: !root.panelOpen && !root.osdMode
-                opacity: (!root.panelOpen && !root.osdMode) ? 1 : 0
-                Behavior on opacity { enabled: !root.panelOpen && !root.osdMode; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                visible: !root.panelOpen && !root.osdMode && !(root.hoverExpanded && root.mediaActive)
+                opacity: (!root.panelOpen && !root.osdMode && !(root.hoverExpanded && root.mediaActive)) ? 1 : 0
+                Behavior on opacity { enabled: !root.panelOpen && !root.osdMode && !(root.hoverExpanded && root.mediaActive); NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     id: statusLayout
@@ -2177,7 +2175,7 @@ ShellRoot {
                         id: expandedCol
                         spacing: root.mediaGap
                         Layout.alignment: Qt.AlignVCenter
-                        visible: root.hoverExpanded && !root.panelOpen
+                        visible: root.hoverExpanded && !root.panelOpen && !root.mediaActive
 
                         // Status rings row
                         Row {
@@ -2319,479 +2317,6 @@ ShellRoot {
                             }
                         }
 
-                        // Now Playing Deck — full-bloom media card
-                        Item {
-                            id: mediaHoverRow
-                            width: root.mediaCardWidth
-                            height: root.mediaCardHeight
-                            visible: root.mediaActive
-                            opacity: root.expandReveal
-
-                            Row {
-                                width: parent.width
-                                height: parent.height
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                // The 136px vinyl ring sits inside a 144px stage; nudge the row
-                                // left so the visible ring and deck ink have matching side margins.
-                                anchors.horizontalCenterOffset: -2
-                                spacing: 18
-
-                                // Vinyl stage — circular cover art spinning like a record
-                                Item {
-                                    id: artStage
-                                    width: 144; height: 144
-                                    anchors.verticalCenter: parent.verticalCenter
-
-                                    // Static outer accent ring.
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        width: 136; height: 136; radius: 68
-                                        color: "transparent"
-                                        border.width: 1
-                                        border.color: root.cAccentLine
-                                        opacity: 0.9
-                                    }
-
-                                    Rectangle {
-                                        id: hoverArtFrame
-                                        anchors.centerIn: parent
-                                        width: 124; height: 124; radius: 62
-                                        color: root.cSurfaceInset
-                                        border.width: 2
-                                        border.color: root.cAccentLine
-                                        clip: true
-
-                                        property bool frontA: true
-                                        property string pendingA: ""
-                                        property string pendingB: ""
-                                        property string artUrl: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
-                                        readonly property bool frontReady: frontA ? (artA.status === Image.Ready) : (artB.status === Image.Ready)
-                                        onArtUrlChanged: syncArt()
-                                        Component.onCompleted: syncArt()
-                                        function syncArt() {
-                                            var url = artUrl
-                                            if (url === "") {
-                                                artClearTimer.stop()
-                                                pendingA = ""
-                                                pendingB = ""
-                                                artA.source = ""
-                                                artB.source = ""
-                                                frontA = true
-                                                return
-                                            }
-                                            if (frontA) {
-                                                if (String(artA.source) === url) {
-                                                    if (String(artB.source) !== "") { artClearTimer.stop(); pendingB = ""; artB.source = "" }
-                                                    return
-                                                }
-                                                pendingB = url
-                                                artB.source = url
-                                            } else {
-                                                if (String(artB.source) === url) {
-                                                    if (String(artA.source) !== "") { artClearTimer.stop(); pendingA = ""; artA.source = "" }
-                                                    return
-                                                }
-                                                pendingA = url
-                                                artA.source = url
-                                            }
-                                        }
-                                        function activateSlot(isA) {
-                                            frontA = isA
-                                            if (isA) pendingA = ""
-                                            else pendingB = ""
-                                            artClearTimer.restart()
-                                        }
-                                        Timer {
-                                            id: artClearTimer
-                                            interval: 320
-                                            repeat: false
-                                            onTriggered: {
-                                                if (hoverArtFrame.frontA) {
-                                                    if (hoverArtFrame.pendingB === "" && String(artB.source) !== "" && String(artB.source) !== String(artA.source)) artB.source = ""
-                                                } else if (hoverArtFrame.pendingA === "" && String(artA.source) !== "" && String(artA.source) !== String(artB.source)) {
-                                                    artA.source = ""
-                                                }
-                                            }
-                                        }
-
-                                        // Circular mask: Qt's Rectangle clip is rectangular,
-                                        // so the spinning square artwork needs a real round mask.
-                                        Rectangle {
-                                            id: vinylMask
-                                            anchors.fill: hoverArtFrame
-                                            anchors.margins: 2
-                                            radius: 60
-                                            color: "black"
-                                            visible: false
-                                            layer.enabled: true
-                                        }
-
-                                        Item {
-                                            id: vinylDisc
-                                            anchors.fill: parent
-                                            anchors.margins: 2
-                                            rotation: root.vinylAngle
-
-                                            Item {
-                                                id: vinylContent
-                                                anchors.fill: parent
-                                                visible: false
-
-                                                Rectangle {
-                                                    id: artFallback
-                                                    anchors.fill: parent
-                                                    visible: opacity > 0.001
-                                                    opacity: hoverArtFrame.frontReady ? 0 : 1
-                                                    Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                                                    gradient: Gradient {
-                                                        GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42) }
-                                                        GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18) }
-                                                        GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.6) }
-                                                    }
-                                                    Text {
-                                                        anchors.centerIn: parent
-                                                        text: "󰎈"
-                                                        color: root.cAccent
-                                                        font.pixelSize: 40
-                                                        font.family: "JetBrainsMono Nerd Font"
-                                                    }
-                                                }
-
-                                                Image {
-                                                    id: artA
-                                                    anchors.fill: parent
-                                                    fillMode: Image.PreserveAspectCrop
-                                                    asynchronous: true
-                                                    cache: false
-                                                    source: ""
-                                                    opacity: (hoverArtFrame.frontA && status === Image.Ready) ? 1 : 0
-                                                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-                                                    onStatusChanged: {
-                                                        if (status === Image.Ready && !hoverArtFrame.frontA && hoverArtFrame.pendingA === String(source) && hoverArtFrame.artUrl === String(source))
-                                                            hoverArtFrame.activateSlot(true)
-                                                    }
-                                                }
-
-                                                Image {
-                                                    id: artB
-                                                    anchors.fill: parent
-                                                    fillMode: Image.PreserveAspectCrop
-                                                    asynchronous: true
-                                                    cache: false
-                                                    source: ""
-                                                    opacity: (hoverArtFrame.frontA || status !== Image.Ready) ? 0 : 1
-                                                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-                                                    onStatusChanged: {
-                                                        if (status === Image.Ready && hoverArtFrame.frontA && hoverArtFrame.pendingB === String(source) && hoverArtFrame.artUrl === String(source))
-                                                            hoverArtFrame.activateSlot(false)
-                                                    }
-                                                }
-
-                                                // Faint vinyl grooves.
-                                                Canvas {
-                                                    anchors.fill: parent
-                                                    antialiasing: true
-                                                    onPaint: {
-                                                        var ctx = getContext("2d")
-                                                        ctx.reset()
-                                                        var c = width / 2
-                                                        ctx.lineWidth = 1
-                                                        var radii = [57, 52, 47, 41, 34, 25]
-                                                        for (var i = 0; i < radii.length; i++) {
-                                                            ctx.strokeStyle = "rgba(255,255,255," + (0.04 + i * 0.004) + ")"
-                                                            ctx.beginPath()
-                                                            ctx.arc(c, c, radii[i], 0, Math.PI * 2)
-                                                            ctx.stroke()
-                                                        }
-                                                    }
-                                                    Component.onCompleted: requestPaint()
-                                                }
-                                            }
-
-                                            MultiEffect {
-                                                anchors.fill: parent
-                                                source: vinylContent
-                                                maskEnabled: true
-                                                maskSource: vinylMask
-                                            }
-                                        }
-
-                                        // Static glass highlight over the spinning record.
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            anchors.margins: 2
-                                            radius: 60
-                                            color: "transparent"
-                                            gradient: Gradient {
-                                                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
-                                                GradientStop { position: 0.30; color: Qt.rgba(1, 1, 1, 0.0) }
-                                                GradientStop { position: 0.75; color: Qt.rgba(0, 0, 0, 0.0) }
-                                                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.18) }
-                                            }
-                                        }
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            anchors.margins: 2
-                                            radius: 60
-                                            color: "transparent"
-                                            border.width: 1
-                                            border.color: Qt.rgba(1, 1, 1, 0.14)
-                                        }
-                                    }
-
-                                    // Center spindle hole.
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        width: 12; height: 12; radius: 6
-                                        color: root.cInk
-                                        border.width: 1
-                                        border.color: root.cAccentLine
-                                    }
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        width: 4; height: 4; radius: 2
-                                        color: root.cWell
-                                    }
-                                }
-
-                                // Track info, scrubber, transport
-                                Column {
-                                    id: deckInfo
-                                    width: 318
-                                    height: 144
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 0
-
-                                    RowLayout {
-                                        width: parent.width
-                                        height: 14
-                                        spacing: 6
-                                        Rectangle { width: 6; height: 6; radius: 3; color: root.cAccent }
-                                        Text {
-                                            text: root.activePlayer && root.activePlayer.identity ? String(root.activePlayer.identity).toUpperCase() : "NOW PLAYING"
-                                            color: root.cAccent
-                                            font.pixelSize: 9
-                                            font.family: "JetBrainsMono Nerd Font"
-                                            font.bold: true
-                                            font.letterSpacing: 1.2
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-                                        Text {
-                                            text: root.mediaPlaying ? "PLAYING" : "PAUSED"
-                                            color: root.cTextFaint
-                                            font.pixelSize: 8
-                                            font.family: "JetBrainsMono Nerd Font"
-                                            font.letterSpacing: 1.0
-                                        }
-                                    }
-
-                                    Item { width: 1; height: 7 }
-
-                                    Text {
-                                        id: deckTitle
-                                        property real reveal: 1
-                                        width: parent.width
-                                        text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
-                                        color: root.cText
-                                        font.pixelSize: 18
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                        maximumLineCount: 1
-                                        opacity: reveal
-                                        transform: Translate { y: (1 - deckTitle.reveal) * 6 }
-                                        SequentialAnimation {
-                                            id: deckTitleAnim
-                                            NumberAnimation { target: deckTitle; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
-                                        }
-                                    }
-                                    Item { width: 1; height: 3 }
-                                    Text {
-                                        id: deckArtist
-                                        property real reveal: 1
-                                        width: parent.width
-                                        text: root.mediaArtist !== "" ? root.mediaArtist : "Unknown artist"
-                                        color: root.cTextMuted
-                                        font.pixelSize: 11
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        elide: Text.ElideRight
-                                        maximumLineCount: 1
-                                        opacity: reveal
-                                        transform: Translate { y: (1 - deckArtist.reveal) * 6 }
-                                        SequentialAnimation {
-                                            id: deckArtistAnim
-                                            NumberAnimation { target: deckArtist; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
-                                        }
-                                    }
-                                    Connections {
-                                        target: root
-                                        function onTitlePulseChanged() { deckTitleAnim.restart() }
-                                        function onArtistPulseChanged() { deckArtistAnim.restart() }
-                                    }
-
-                                    Item { width: 1; height: 12 }
-
-                                    // Scrubber
-                                    Row {
-                                        width: parent.width
-                                        height: 16
-                                        spacing: 8
-                                        Text {
-                                            width: 32
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: root.mediaTime((deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress) * root.mediaLength)
-                                            color: root.cTextDim
-                                            font.pixelSize: 9
-                                            font.family: "JetBrainsMono Nerd Font"
-                                        }
-                                        Item {
-                                            width: parent.width - 32 - 32 - 16
-                                            height: 16
-                                            anchors.verticalCenter: parent.verticalCenter
-
-                                            Rectangle {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width; height: 5; radius: 2.5
-                                                color: Qt.rgba(1, 1, 1, 0.13)
-                                            }
-                                            Rectangle {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width * (deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress)
-                                                height: 5; radius: 2.5
-                                                color: root.cAccent
-                                                Behavior on width {
-                                                    enabled: deckScrub.previewFrac < 0
-                                                    NumberAnimation { duration: 420; easing.type: Easing.Linear }
-                                                }
-                                            }
-                                            Rectangle {
-                                                width: 11; height: 11; radius: 5.5
-                                                color: root.cText
-                                                border.width: 2
-                                                border.color: root.cAccent
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                x: Math.max(0, Math.min(parent.width - width, parent.width * (deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress) - width / 2))
-                                                Behavior on x {
-                                                    enabled: deckScrub.previewFrac < 0
-                                                    NumberAnimation { duration: 420; easing.type: Easing.Linear }
-                                                }
-                                            }
-                                            MouseArea {
-                                                id: deckScrub
-                                                anchors.fill: parent
-                                                property real previewFrac: -1
-                                                enabled: root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
-                                                hoverEnabled: true
-                                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                                function fracAt(x) { return Math.max(0, Math.min(1, x / width)) }
-                                                onPressed: (mouse) => previewFrac = fracAt(mouse.x)
-                                                onPositionChanged: (mouse) => { if (pressed) previewFrac = fracAt(mouse.x) }
-                                                onReleased: (mouse) => { if (previewFrac >= 0) { root.seekMediaTo(previewFrac); previewFrac = -1 } }
-                                                onCanceled: previewFrac = -1
-                                            }
-                                        }
-                                        Text {
-                                            width: 32
-                                            horizontalAlignment: Text.AlignRight
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: root.mediaTime(root.mediaLength)
-                                            color: root.cTextFaint
-                                            font.pixelSize: 9
-                                            font.family: "JetBrainsMono Nerd Font"
-                                        }
-                                    }
-
-                                    Item { width: 1; height: 9 }
-
-                                    // Transport row
-                                    Item {
-                                        width: parent.width
-                                        height: 44
-
-                                        Row {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            spacing: 10
-
-                                            Rectangle {
-                                                width: 32; height: 32; radius: 11
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                color: prevMa.containsMouse ? root.cHover : "transparent"
-                                                scale: prevMa.pressed ? 0.9 : 1
-                                                Behavior on color { ColorAnimation { duration: 100 } }
-                                                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "󰒮"
-                                                    color: prevMa.containsMouse ? root.cAccent : root.cTextDim
-                                                    font.pixelSize: 17
-                                                    font.family: "JetBrainsMono Nerd Font"
-                                                }
-                                                MouseArea {
-                                                    id: prevMa
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    enabled: root.activePlayer && root.activePlayer.canGoPrevious
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous()
-                                                }
-                                            }
-
-                                            Rectangle {
-                                                width: 44; height: 44; radius: 22
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                color: playMa.containsMouse ? Qt.lighter(root.cAccent, 1.12) : root.cAccent
-                                                scale: playMa.pressed ? 0.93 : (playMa.containsMouse ? 1.05 : 1)
-                                                Behavior on color { ColorAnimation { duration: 120 } }
-                                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: root.mediaPlaying ? "󰏤" : "󰐊"
-                                                    color: root.cInk
-                                                    font.pixelSize: 21
-                                                    font.family: "JetBrainsMono Nerd Font"
-                                                }
-                                                MouseArea {
-                                                    id: playMa
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    enabled: root.activePlayer && root.activePlayer.canTogglePlaying
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying()
-                                                }
-                                            }
-
-                                            Rectangle {
-                                                width: 32; height: 32; radius: 11
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                color: nextMa.containsMouse ? root.cHover : "transparent"
-                                                scale: nextMa.pressed ? 0.9 : 1
-                                                Behavior on color { ColorAnimation { duration: 100 } }
-                                                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "󰒭"
-                                                    color: nextMa.containsMouse ? root.cAccent : root.cTextDim
-                                                    font.pixelSize: 17
-                                                    font.family: "JetBrainsMono Nerd Font"
-                                                }
-                                                MouseArea {
-                                                    id: nextMa
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    enabled: root.activePlayer && root.activePlayer.canGoNext
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next()
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                        }
                     }
 
 
@@ -2915,13 +2440,455 @@ ShellRoot {
 
                 }
             }
+            // Slim horizontal media mode: hovering widens the notch instead of
+            // growing it taller. Height matches the compact playing pill.
+            Item {
+                id: mediaStrip
+                anchors.fill: parent
+                visible: opacity > 0.01
+                opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen && !root.osdMode) ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    anchors.topMargin: 2
+                    anchors.bottomMargin: 2
+                    spacing: 10
+
+                    // Mini spinning vinyl (28px stage, circular masked artwork)
+                    Item {
+                        id: artStage
+                        width: 28
+                        height: 28
+                        Layout.alignment: Qt.AlignVCenter
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 1
+                            border.color: root.cAccentLine
+                            opacity: 0.9
+                        }
+
+                        Rectangle {
+                            id: hoverArtFrame
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: width / 2
+                            color: root.cSurfaceInset
+                            border.width: 1
+                            border.color: root.cAccentLine
+                            clip: true
+
+                            property bool frontA: true
+                            property string pendingA: ""
+                            property string pendingB: ""
+                            property string artUrl: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
+                            readonly property bool frontReady: frontA ? (artA.status === Image.Ready) : (artB.status === Image.Ready)
+                            onArtUrlChanged: syncArt()
+                            Component.onCompleted: syncArt()
+                            function syncArt() {
+                                var url = artUrl
+                                if (url === "") {
+                                    artClearTimer.stop()
+                                    pendingA = ""
+                                    pendingB = ""
+                                    artA.source = ""
+                                    artB.source = ""
+                                    frontA = true
+                                    return
+                                }
+                                if (frontA) {
+                                    if (String(artA.source) === url) {
+                                        if (String(artB.source) !== "") { artClearTimer.stop(); pendingB = ""; artB.source = "" }
+                                        return
+                                    }
+                                    pendingB = url
+                                    artB.source = url
+                                } else {
+                                    if (String(artB.source) === url) {
+                                        if (String(artA.source) !== "") { artClearTimer.stop(); pendingA = ""; artA.source = "" }
+                                        return
+                                    }
+                                    pendingA = url
+                                    artA.source = url
+                                }
+                            }
+                            function activateSlot(isA) {
+                                frontA = isA
+                                if (isA) pendingA = ""
+                                else pendingB = ""
+                                artClearTimer.restart()
+                            }
+                            Timer {
+                                id: artClearTimer
+                                interval: 320
+                                repeat: false
+                                onTriggered: {
+                                    if (hoverArtFrame.frontA) {
+                                        if (hoverArtFrame.pendingB === "" && String(artB.source) !== "" && String(artB.source) !== String(artA.source)) artB.source = ""
+                                    } else if (hoverArtFrame.pendingA === "" && String(artA.source) !== "" && String(artA.source) !== String(artB.source)) {
+                                        artA.source = ""
+                                    }
+                                }
+                            }
+
+                            // Circular mask: Qt's Rectangle clip is rectangular,
+                            // so the spinning square artwork needs a real round mask.
+                            Rectangle {
+                                id: vinylMask
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                radius: width / 2
+                                color: "black"
+                                visible: false
+                                layer.enabled: true
+                            }
+
+                            Item {
+                                id: vinylDisc
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                rotation: root.vinylAngle
+
+                                Item {
+                                    id: vinylContent
+                                    anchors.fill: parent
+                                    visible: false
+
+                                    Rectangle {
+                                        id: artFallback
+                                        anchors.fill: parent
+                                        visible: opacity > 0.001
+                                        opacity: hoverArtFrame.frontReady ? 0 : 1
+                                        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.42) }
+                                            GradientStop { position: 0.55; color: Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, 0.18) }
+                                            GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.10, 0.6) }
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰎈"
+                                            color: root.cAccent
+                                            font.pixelSize: 11
+                                            font.family: "JetBrainsMono Nerd Font"
+                                        }
+                                    }
+
+                                    Image {
+                                        id: artA
+                                        anchors.fill: parent
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        cache: false
+                                        source: ""
+                                        opacity: (hoverArtFrame.frontA && status === Image.Ready) ? 1 : 0
+                                        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                        onStatusChanged: {
+                                            if (status === Image.Ready && !hoverArtFrame.frontA && hoverArtFrame.pendingA === String(source) && hoverArtFrame.artUrl === String(source))
+                                                hoverArtFrame.activateSlot(true)
+                                        }
+                                    }
+
+                                    Image {
+                                        id: artB
+                                        anchors.fill: parent
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        cache: false
+                                        source: ""
+                                        opacity: (hoverArtFrame.frontA || status !== Image.Ready) ? 0 : 1
+                                        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                        onStatusChanged: {
+                                            if (status === Image.Ready && hoverArtFrame.frontA && hoverArtFrame.pendingB === String(source) && hoverArtFrame.artUrl === String(source))
+                                                hoverArtFrame.activateSlot(false)
+                                        }
+                                    }
+
+                                    // Faint vinyl grooves scaled to the small disc.
+                                    Canvas {
+                                        anchors.fill: parent
+                                        antialiasing: true
+                                        onPaint: {
+                                            var ctx = getContext("2d")
+                                            ctx.reset()
+                                            var c = width / 2
+                                            var factors = [0.92, 0.80, 0.69, 0.57, 0.43, 0.28]
+                                            ctx.lineWidth = 1
+                                            for (var i = 0; i < factors.length; i++) {
+                                                ctx.strokeStyle = "rgba(255,255,255," + (0.06 + i * 0.008) + ")"
+                                                ctx.beginPath()
+                                                ctx.arc(c, c, c * factors[i], 0, Math.PI * 2)
+                                                ctx.stroke()
+                                            }
+                                        }
+                                        Component.onCompleted: requestPaint()
+                                    }
+                                }
+
+                                MultiEffect {
+                                    anchors.fill: parent
+                                    source: vinylContent
+                                    maskEnabled: true
+                                    maskSource: vinylMask
+                                }
+                            }
+
+                            // Static glass highlight over the spinning record.
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                radius: width / 2
+                                color: "transparent"
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
+                                    GradientStop { position: 0.30; color: Qt.rgba(1, 1, 1, 0.0) }
+                                    GradientStop { position: 0.75; color: Qt.rgba(0, 0, 0, 0.0) }
+                                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.18) }
+                                }
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                radius: width / 2
+                                color: "transparent"
+                                border.width: 1
+                                border.color: Qt.rgba(1, 1, 1, 0.14)
+                            }
+                        }
+
+                        // Center spindle hole.
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 5; height: 5; radius: 2.5
+                            color: root.cInk
+                            border.width: 1
+                            border.color: root.cAccentLine
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 1.5; height: 1.5; radius: 0.75
+                            color: root.cWell
+                        }
+                    }
+
+                    // Track info
+                    Column {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 140
+                        Layout.maximumWidth: 280
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: -1
+
+                        Text {
+                            id: deckTitle
+                            property real reveal: 1
+                            width: parent.width
+                            text: root.mediaTitle !== "" ? root.mediaTitle : "Playing"
+                            color: root.cText
+                            font.pixelSize: 12
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            opacity: reveal
+                            transform: Translate { y: (1 - deckTitle.reveal) * 4 }
+                            SequentialAnimation {
+                                id: deckTitleAnim
+                                NumberAnimation { target: deckTitle; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+                            }
+                        }
+                        Text {
+                            id: deckArtist
+                            property real reveal: 1
+                            width: parent.width
+                            text: root.mediaArtist !== "" ? root.mediaArtist : "Unknown artist"
+                            color: root.cTextMuted
+                            font.pixelSize: 9
+                            font.family: "JetBrainsMono Nerd Font"
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            opacity: reveal
+                            transform: Translate { y: (1 - deckArtist.reveal) * 4 }
+                            SequentialAnimation {
+                                id: deckArtistAnim
+                                NumberAnimation { target: deckArtist; property: "reveal"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+                            }
+                        }
+                        Connections {
+                            target: root
+                            function onTitlePulseChanged() { deckTitleAnim.restart() }
+                            function onArtistPulseChanged() { deckArtistAnim.restart() }
+                        }
+                    }
+
+                    // Compact transport controls
+                    Row {
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 4
+
+                        Rectangle {
+                            width: 22; height: 22; radius: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: prevMa.containsMouse ? root.cHover : "transparent"
+                            scale: prevMa.pressed ? 0.9 : 1
+                            Behavior on color { ColorAnimation { duration: 100 } }
+                            Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰒮"
+                                color: prevMa.containsMouse ? root.cAccent : root.cTextDim
+                                font.pixelSize: 14
+                                font.family: "JetBrainsMono Nerd Font"
+                            }
+                            MouseArea {
+                                id: prevMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: root.activePlayer && root.activePlayer.canGoPrevious
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.activePlayer && root.activePlayer.canGoPrevious) root.activePlayer.previous()
+                            }
+                        }
+
+                        Rectangle {
+                            width: 26; height: 26; radius: 13
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: playMa.containsMouse ? Qt.lighter(root.cAccent, 1.12) : root.cAccent
+                            scale: playMa.pressed ? 0.93 : (playMa.containsMouse ? 1.05 : 1)
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.mediaPlaying ? "󰏤" : "󰐊"
+                                color: root.cInk
+                                font.pixelSize: 15
+                                font.family: "JetBrainsMono Nerd Font"
+                            }
+                            MouseArea {
+                                id: playMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: root.activePlayer && root.activePlayer.canTogglePlaying
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.activePlayer && root.activePlayer.canTogglePlaying) root.activePlayer.togglePlaying()
+                            }
+                        }
+
+                        Rectangle {
+                            width: 22; height: 22; radius: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: nextMa.containsMouse ? root.cHover : "transparent"
+                            scale: nextMa.pressed ? 0.9 : 1
+                            Behavior on color { ColorAnimation { duration: 100 } }
+                            Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰒭"
+                                color: nextMa.containsMouse ? root.cAccent : root.cTextDim
+                                font.pixelSize: 14
+                                font.family: "JetBrainsMono Nerd Font"
+                            }
+                            MouseArea {
+                                id: nextMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: root.activePlayer && root.activePlayer.canGoNext
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.activePlayer && root.activePlayer.canGoNext) root.activePlayer.next()
+                            }
+                        }
+                    }
+
+                    // Inline scrubber
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 190
+                        Layout.maximumWidth: 380
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 6
+
+                        Text {
+                            Layout.preferredWidth: 30
+                            Layout.alignment: Qt.AlignVCenter
+                            text: root.mediaTime((deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress) * root.mediaLength)
+                            color: root.cTextDim
+                            font.pixelSize: 9
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 200
+                            Layout.minimumWidth: 110
+                            height: 18
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width; height: 4; radius: 2
+                                color: Qt.rgba(1, 1, 1, 0.13)
+                            }
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width * (deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress)
+                                height: 4; radius: 2
+                                color: root.cAccent
+                                Behavior on width {
+                                    enabled: deckScrub.previewFrac < 0
+                                    NumberAnimation { duration: 420; easing.type: Easing.Linear }
+                                }
+                            }
+                            Rectangle {
+                                width: 9; height: 9; radius: 4.5
+                                color: root.cText
+                                border.width: 1.5
+                                border.color: root.cAccent
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: Math.max(0, Math.min(parent.width - width, parent.width * (deckScrub.previewFrac >= 0 ? deckScrub.previewFrac : root.mediaProgress) - width / 2))
+                                Behavior on x {
+                                    enabled: deckScrub.previewFrac < 0
+                                    NumberAnimation { duration: 420; easing.type: Easing.Linear }
+                                }
+                            }
+                            MouseArea {
+                                id: deckScrub
+                                anchors.fill: parent
+                                property real previewFrac: -1
+                                enabled: root.activePlayer && root.activePlayer.canSeek && root.mediaLength > 0
+                                hoverEnabled: true
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                function fracAt(x) { return Math.max(0, Math.min(1, x / width)) }
+                                onPressed: (mouse) => previewFrac = fracAt(mouse.x)
+                                onPositionChanged: (mouse) => { if (pressed) previewFrac = fracAt(mouse.x) }
+                                onReleased: (mouse) => { if (previewFrac >= 0) { root.seekMediaTo(previewFrac); previewFrac = -1 } }
+                                onCanceled: previewFrac = -1
+                            }
+                        }
+
+                        Text {
+                            Layout.preferredWidth: 30
+                            Layout.alignment: Qt.AlignVCenter
+                            horizontalAlignment: Text.AlignRight
+                            text: root.mediaTime(root.mediaLength)
+                            color: root.cTextFaint
+                            font.pixelSize: 9
+                            font.family: "JetBrainsMono Nerd Font"
+                        }
+                    }
+                }
+            }
+
             Row {
                 id: workspaceGlyphRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.hoverExpanded ? (root.expandedContentTop + root.ringSize + (root.mediaActive ? root.mediaGap + root.mediaCardHeight : 0) + 4) : (root.compactStatusTop + root.compactStatusHeight + 0.5)
+                y: root.hoverExpanded ? (root.expandedContentTop + root.ringSize + 4) : (root.compactStatusTop + root.compactStatusHeight + 0.5)
                 height: 5
                 spacing: 4
-                visible: !root.panelOpen && !root.osdMode && Hyprland.workspaces.values.length > 0
+                visible: !root.panelOpen && !root.osdMode && !(root.hoverExpanded && root.mediaActive) && !(root.mediaPlaying && !root.hoverExpanded) && Hyprland.workspaces.values.length > 0
                 Behavior on y { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
                 Repeater {
                     model: Hyprland.workspaces
