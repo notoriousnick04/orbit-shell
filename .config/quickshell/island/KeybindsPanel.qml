@@ -105,17 +105,8 @@ ColumnLayout {
                     { keys: "Super + 1..0", desc: "Switch workspace" },
                     { keys: "Super + Shift + 1..0", desc: "Move window to workspace" },
                     { keys: "Super + Mouse Wheel", desc: "Workspace scroll" },
-                    { keys: "Super + Mouse Drag (LMB)", desc: "Move window" },
-                    { keys: "Super + Mouse Drag (RMB)", desc: "Resize window" },
                     { keys: "Super + M", desc: "Exit / shutdown menu" },
-                    { keys: "Power Button", desc: "Toggle power menu" },
-                    { keys: "XF86AudioRaiseVolume", desc: "Volume up" },
-                    { keys: "XF86AudioLowerVolume", desc: "Volume down" },
-                    { keys: "XF86AudioMute", desc: "Toggle mute" },
-                    { keys: "XF86AudioMicMute", desc: "Toggle microphone mute" },
-                    { keys: "XF86MonBrightnessUp", desc: "Brightness up" },
-                    { keys: "XF86MonBrightnessDown", desc: "Brightness down" },
-                    { keys: "XF86AudioNext/Play/Pause", desc: "Media controls" }
+                    { keys: "Power Button", desc: "Toggle power menu" }
                 ]
                 delegate: Rectangle {
                     required property var modelData
