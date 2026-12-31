@@ -462,6 +462,10 @@ ShellRoot {
     readonly property int pillCompactPlayingChargingWidth: 250
     readonly property int pillCompactIdleHeight: 35
     readonly property int pillCompactPlayingHeight: 40
+    // Shared notch geometry: flush to the top edge, reserve the tallest compact
+    // height in Hyprland so the work area never shifts with island state.
+    readonly property int notchGap: 0
+    readonly property int notchReservedHeight: pillCompactPlayingHeight
     readonly property int pillExpandedIdleWidth: 340
     readonly property int pillExpandedMediaWidth: 520
     readonly property int pillExpandedMinHeight: 52
@@ -1984,14 +1988,22 @@ ShellRoot {
         id: win
         visible: !root.islandHidden
         anchors { top: true; left: true; right: true }
-        margins.top: 8
-        exclusiveZone: 0
+        margins.top: root.notchGap
+        exclusiveZone: root.notchReservedHeight
         color: "transparent"
         implicitHeight: root.panelWindowMode ? (screen ? screen.height : 1080) : 300
         mask: root.panelWindowMode ? null : pillMask
         WlrLayershell.keyboardFocus: root.panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-        Region { id: pillMask; item: pill; radius: Math.round(pill.radius) }
+        Region {
+            id: pillMask
+            item: pill
+            radius: 0
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: Math.round(pill.bottomCornerRadius)
+            bottomRightRadius: Math.round(pill.bottomCornerRadius)
+        }
 
         MouseArea {
             anchors.fill: parent
@@ -2014,7 +2026,11 @@ ShellRoot {
                 anchors.centerIn: parent
                 width: pill.width
                 height: pill.height
-                radius: pill.radius
+                radius: 0
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomLeftRadius: pill.bottomCornerRadius
+                bottomRightRadius: pill.bottomCornerRadius
                 color: root.cAccent
                 visible: false
             }
@@ -2036,7 +2052,13 @@ ShellRoot {
             id: pill
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            radius: ((root.panelOpen || root.hoverExpanded) && !root.osdMode) ? root.pillRadiusExpanded : height / 2
+            property real bottomCornerRadius: ((root.panelOpen || root.hoverExpanded) && !root.osdMode) ? root.pillRadiusExpanded : height / 2
+            Behavior on bottomCornerRadius { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
+            radius: 0
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: bottomCornerRadius
+            bottomRightRadius: bottomCornerRadius
             color: root.cSurface
             border.color: root.osdMode ? root.cAccent : (root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong))
             border.width: root.osdMode ? 1 : (root.mediaPlaying ? 2 : 1)
@@ -2046,7 +2068,11 @@ ShellRoot {
             Rectangle {
                 id: mediaBackdrop
                 anchors.fill: parent
-                radius: pill.radius
+                radius: 0
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomLeftRadius: parent.bottomLeftRadius
+                bottomRightRadius: parent.bottomRightRadius
                 visible: opacity > 0.01
                 opacity: (root.hoverExpanded && root.mediaActive && !root.panelOpen && !root.osdMode) ? 1 : 0
                 gradient: Gradient {
@@ -2060,7 +2086,11 @@ ShellRoot {
             // Glass sheen: top highlight fading into the panel body.
             Rectangle {
                 anchors.fill: parent
-                radius: parent.radius
+                radius: 0
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomLeftRadius: parent.bottomLeftRadius
+                bottomRightRadius: parent.bottomRightRadius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.07) }
                     GradientStop { position: 0.28; color: Qt.rgba(1, 1, 1, 0) }
@@ -2091,7 +2121,6 @@ ShellRoot {
 
             Behavior on implicitWidth { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
             Behavior on implicitHeight { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
-            Behavior on radius { NumberAnimation { duration: root.morphDuration; easing.type: root.morphEase } }
 
             HoverHandler {
                 id: hoverHandler

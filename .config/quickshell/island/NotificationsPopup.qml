@@ -7,8 +7,8 @@ PanelWindow {
     id: notifWin
     required property var shellRoot
     anchors { top: true; right: true }
-    margins.top: 16
-    margins.right: 16
+    margins.top: shellRoot.notchGap
+    margins.right: shellRoot.notchGap
     exclusiveZone: 0
     color: "transparent"
     implicitWidth: 348
@@ -50,7 +50,11 @@ PanelWindow {
                         id: card
                         width: parent.width
                         height: contentCol.implicitHeight + 26
-                        radius: 16
+                        radius: 0
+                        topLeftRadius: 16
+                        topRightRadius: index === 0 ? 0 : 16
+                        bottomLeftRadius: 16
+                        bottomRightRadius: 16
                         color: shellRoot.cSurfaceRaised
                         border.color: shellRoot.cBorder
                         border.width: 1
@@ -58,7 +62,11 @@ PanelWindow {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: parent.radius
+                            radius: 0
+                            topLeftRadius: parent.topLeftRadius
+                            topRightRadius: parent.topRightRadius
+                            bottomLeftRadius: parent.bottomLeftRadius
+                            bottomRightRadius: parent.bottomRightRadius
                             gradient: Gradient {
                                 GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.05) }
                                 GradientStop { position: 0.4; color: Qt.rgba(1, 1, 1, 0) }

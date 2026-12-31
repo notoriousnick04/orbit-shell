@@ -28,13 +28,13 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 
 ## Features
 
-- Dynamic island (no bar): compact clock + media/charging indicators, hover expansion
+- Notch dynamic island (no bar): flush to the top screen edge with square top corners and rounded bottom corners; compact clock + media/charging indicators, hover expansion and panels overlay without reflowing the work area
 - Bottom Deck dashboard (`Super + Space`): clock, power profile + live watts + fan/CPU temperature band, island-style arc-ring CPU/MEM/BAT gauges with top processes and per-core capsule graph, network throughput with mirrored 20-sample rx/tx capsule history — slides up from the bottom edge with fade reveal, `Esc` or backdrop click to close, samples only while open
 - Shared accent-derived glass theme across the island and every panel: layered translucent surfaces, accent borders/glow, unified spacing and OutCubic motion; follows the active accent live
 - App launcher (island morph)
 - Wallpaper picker (from `~/Pictures/Wallpapers`)
 - Settings panel (Wi‑Fi, Bluetooth, Appearance, Default Apps, System) — Appearance has 9 accent presets, a custom hex field and the night-light toggle; System has battery limit/health, power profile + watts, touchpad controls, thermals, idle/lid summary and passwordless sudo
-- Notification popups (top-right; pruned after ~5 s)
+- Notification popups (flush top-right corner; pruned after ~5 s)
 - Media controls (MPRIS)
 - Automatic power modes: performance while charging, balanced on battery, power-saver below 20%; expanded-island power ring and Deck band show the active profile, manual override and live draw
 - Battery charge limit (60/80/100%), health, cycle count and re-apply on startup
@@ -126,6 +126,8 @@ The picker reads from this folder.
 
 ## Notes
 
+- Notch geometry: `notchGap` (0) and `notchReservedHeight` (`pillCompactPlayingHeight`, 40 px) are the shared tokens. The island `PanelWindow` is anchored at `margins.top: notchGap` and sets `exclusiveZone: notchReservedHeight`, so Hyprland reserves only the stable compact notch strip (`hyprctl monitors -j` shows `reserved [0, 40, 0, 0]`) and tiled/maximized windows start below it. Compact, OSD and expanded/panel states all share the same per-corner radii (top 0, bottom · height/2 or `pillRadiusExpanded`); the pointer `Region` mask follows the same shape. Opening panels is overlay-only and never reflows the work area.
+- Notifications attach flush to the top-right corner (`margins` from `notchGap`); only the newest/top card squares its top-right corner so the stack sits against the edge.
 - Quickshell is started by Hyprland as `quickshell -c island`.
 - Power modes are managed by `power-autoswitch.py` in the background (started with Hyprland): performance while charging, balanced on battery, power-saver below 20%; state is reconciled every 5 seconds. `Super + P` or the expanded-island power ring cycles the profile and holds a manual override until the next AC/battery change.
 - `battery-care.py` writes the charge limit to the battery's `charge_control_end_threshold` (via `sudo -n` or `pkexec` when sysfs is not directly writable) and persists it in `~/.config/quickshell/battery-limit.txt`; `--apply` is run on Hyprland start.
