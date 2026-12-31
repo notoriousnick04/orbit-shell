@@ -26,6 +26,7 @@ ShellRoot {
     readonly property string touchpadScript: configHome + "/quickshell/touchpad.py"
     readonly property string nightLightScript: configHome + "/quickshell/night-light.py"
     readonly property string runtimeDir: String(Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
+    readonly property string caffeineStatePath: runtimeDir + "/orbit-caffeine.txt"
 
     ListModel {
         id: notifModel
@@ -299,6 +300,7 @@ ShellRoot {
     property bool lidClosed: false
     property bool lidInitialized: false
     property bool caffeineActive: false
+    property bool caffeineRestoring: true
     readonly property int idleDimTimeout: powerAc ? 150 : 60
     readonly property int idleDpmsTimeout: powerAc ? 300 : 120
     readonly property int idleLockTimeout: powerAc ? 600 : 180
@@ -1198,6 +1200,13 @@ ShellRoot {
     function toggleCaffeine() {
         root.caffeineActive = !root.caffeineActive
     }
+    function saveCaffeineState() {
+        if (root.caffeineRestoring) return
+        var state = root.caffeineActive ? "on" : "off"
+        saveCaffeine.running = false
+        saveCaffeine.command = ["sh", "-c", "mkdir -p " + shellQuote(root.runtimeDir) + " && printf '%s\n' " + shellQuote(state) + " > " + shellQuote(root.caffeineStatePath)]
+        saveCaffeine.running = true
+    }
     onCaffeineActiveChanged: {
         if (root.caffeineActive) {
             dimMonitor.enabled = false; dpmsMonitor.enabled = false
@@ -1207,6 +1216,8 @@ ShellRoot {
         } else {
             root.resetIdleMonitors()
         }
+        if (root.caffeineRestoring) return
+        root.saveCaffeineState()
         root.showOsdToast("󰅶", "Caffeine: " + (root.caffeineActive ? "On" : "Off"))
     }
     onMediaPlayingChanged: {
@@ -1842,6 +1853,25 @@ ShellRoot {
 
     Process { id: saveWallpaper; command: ["sh", "-c", "true"] }
     Process { id: saveAccent; command: ["sh", "-c", "true"] }
+    Process { id: saveCaffeine; command: ["sh", "-c", "true"] }
+
+    // Caffeine state lives for the login session: survives Quickshell reloads
+    // and restarts, clears on logout/reboot with XDG_RUNTIME_DIR.
+    Process {
+        id: loadCaffeine
+        command: ["sh", "-c", "cat " + shellQuote(root.caffeineStatePath) + " 2>/dev/null"]
+        stdout: SplitParser {
+            onRead: function(line) {
+                var v = line.trim()
+                if (v !== "on" && v !== "off") return
+                root.caffeineActive = (v === "on")
+            }
+        }
+        onRunningChanged: {
+            if (!running) root.caffeineRestoring = false
+        }
+        Component.onCompleted: running = true
+    }
 
     Process {
         id: passwordlessSudoProc
