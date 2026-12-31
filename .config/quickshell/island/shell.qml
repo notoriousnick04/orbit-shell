@@ -2143,8 +2143,8 @@ ShellRoot {
                 bottomLeftRadius: parent.bottomLeftRadius
                 bottomRightRadius: parent.bottomRightRadius
                 color: "transparent"
-                border.color: root.osdMode ? root.cAccent : (root.mediaPlaying ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong))
-                border.width: root.osdMode ? 1 : (root.mediaPlaying ? 2 : 1)
+                border.color: root.osdMode ? root.cAccent : (root.panelOpen ? root.cAccentLine : root.cBorderStrong)
+                border.width: 1
             }
 
             implicitWidth: root.osdMode ? root.pillOsdWidth
