@@ -27,7 +27,7 @@ PanelWindow {
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
 
     property real reveal: 0
-    Behavior on reveal { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    Behavior on reveal { NumberAnimation { duration: shellRoot.morphDuration; easing.type: shellRoot.morphEase } }
 
     // Live system state (sampled only while the deck is mounted and open).
     property real cpuLoad: 0
@@ -254,7 +254,7 @@ PanelWindow {
 
     Timer {
         id: closeTimer
-        interval: 240
+        interval: shellRoot.morphDuration + 40
         repeat: false
         onTriggered: if (!shellRoot.deckOpen) shellRoot.finishDeckClose()
     }
@@ -319,10 +319,12 @@ PanelWindow {
             id: panel
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: win.bottomMargin - (1 - win.reveal) * (height + win.bottomMargin + 16)
+            anchors.bottomMargin: win.bottomMargin - (1 - win.reveal) * 28
             width: win.panelW
             height: win.panelH
             opacity: win.reveal
+            scale: 0.96 + 0.04 * win.reveal
+            transformOrigin: Item.Bottom
             radius: 28
             color: shellRoot.cSurface
             border.width: 1
@@ -352,6 +354,8 @@ PanelWindow {
                 y: win.padY
                 height: win.innerH
                 spacing: win.sectionGap
+                opacity: Math.min(1, win.reveal * 1.25)
+                transform: Translate { y: (1 - win.reveal) * 8 }
 
                 // ------------------------------------------------------- CLOCK
                 Item {
