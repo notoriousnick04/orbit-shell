@@ -18,7 +18,7 @@ A dark, minimal Hyprland + Quickshell rice focused on performance and a dynamic-
 - **Automatic power profiles** (`scripts/power-autoswitch.py`) — follows AC and battery state via `power-profiles-daemon`; `Super + P` cycles with a manual override cleared on the next power-source change
 - **Battery care** (`scripts/battery-care.py`) — 60/80/100 charge limit, health and cycle readout in Settings → System; re-applied at Hyprland start
 - **Idle, lid and lock** — Quickshell `WlSessionLock` + PAM lock screen (`Super + L`), AC/battery idle chain dim → DPMS off → lock → suspend, paused while media plays; lid locks and suspends on battery, stays locked/awake on AC
-- **Caffeine mode** (`Super + C`, Settings → System) — blocks idle dim/DPMS/lock/suspend and lid-close suspend while active; cup badge on the island and expanded power ring; persists across Quickshell reloads/restarts within the login session
+- **Caffeine mode** (`Super + C`, Settings → System) — blocks idle dim/DPMS/lock/suspend and lid-close suspend while active; cup badge on the island and expanded power ring; persists across Quickshell reloads, restarts and reboot
 - **Touchpad** (`scripts/touchpad.py`) — `Super + T` toggle with island OSD; Settings → System rows for tap-to-click, natural scroll, and auto-disable while a mouse is connected
 - **Night light** (`scripts/night-light.py`) — scheduled 21:00–07:00 warm shader, toggle in Settings → Appearance, state restored on reload
 - **Thermals** — CPU package temperature + ASUS fan RPM in Deck and Settings → System, island notification on sustained ≥90 °C
@@ -106,7 +106,7 @@ You can also run commands directly:
 - `Super + Shift + P` — toggle pseudo-tiling
 - `Super + T` — toggle touchpad with island OSD
 - `Super + L` — lock session
-- `Super + C` — toggle caffeine mode (blocks idle dim/lock/suspend and lid suspend; session-scoped state)
+- `Super + C` — toggle caffeine mode (blocks idle dim/lock/suspend and lid suspend; persistent state)
 - `Super + H` — toggle keybinds panel (shows 9 rows at a time; the full list scrolls with a slim draggable scrollbar on the right when it overflows)
 - `Super + W` — close window
 - `Super + F` — fullscreen
@@ -134,7 +134,7 @@ The picker reads from this folder.
 - `touchpad.py` runs a daemon that applies `tap-to-click`, `natural-scroll` and auto-disable-with-mouse to the detected touchpad and regenerates `~/.config/quickshell/touchpad.lua`; the live status is written to `$XDG_RUNTIME_DIR/orbit-touchpad-status.json`.
 - `night-light.py` runs a daemon that enables `~/.config/quickshell/night-light.glsl` as Hyprland's `decoration:screen_shader` between 21:00 and 07:00, persists the toggle in `~/.config/quickshell/night-light.txt` and regenerates `night-light.lua` so reloads keep the last shader state. `--at HH:MM` simulates the schedule for testing.
 - Idle/lock: `IdleMonitor` timings are AC 150/300/600/1800 s and battery 60/120/180/300 s (dim/DPMS/lock/suspend); media playback pauses all four. The lock screen uses `WlSessionLock` with PAM via `ORBIT_LOCK_PAM_CONFIG`/`ORBIT_LOCK_PAM_DIR` overrides for isolated testing (defaults to the `login` service in `/etc/pam.d`).
-- Caffeine mode is session-scoped: state is stored in `$XDG_RUNTIME_DIR/orbit-caffeine.txt` (`on`/`off`), so it survives Quickshell reloads and restarts but resets on logout/reboot. While active it disables all four `IdleMonitor`s, cancels pending lid-close suspend, wakes the display, and blocks idle dim/DPMS/lock/suspend; `Super + L` still locks manually, and battery-critical suspend remains untouched. Turning it off re-arms the idle timers from zero.
+- Caffeine mode is persistent: state is stored in `~/.config/quickshell/caffeine.txt` (`on`/`off`), so it survives Quickshell reloads, restarts and reboot. While active it disables all four `IdleMonitor`s, cancels pending lid-close suspend, wakes the display, and blocks idle dim/DPMS/lock/suspend; `Super + L` still locks manually, and battery-critical suspend remains untouched. Turning it off re-arms the idle timers from zero.
 - Thermals read `coretemp` (`temp1_input`) and the ASUS `hwmon` fan (`fan1_input`), rescanned every 30 s until both paths exist; the island pushes one notification after ~30 s at ≥90 °C and re-arms below 80 °C.
 - If you update Qt/packages and Quickshell starts behaving oddly, rebuild/restart Quickshell.
 

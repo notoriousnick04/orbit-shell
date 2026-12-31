@@ -26,7 +26,7 @@ ShellRoot {
     readonly property string touchpadScript: configHome + "/quickshell/touchpad.py"
     readonly property string nightLightScript: configHome + "/quickshell/night-light.py"
     readonly property string runtimeDir: String(Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
-    readonly property string caffeineStatePath: runtimeDir + "/orbit-caffeine.txt"
+    readonly property string caffeineStatePath: configHome + "/quickshell/caffeine.txt"
 
     ListModel {
         id: notifModel
@@ -1204,7 +1204,7 @@ ShellRoot {
         if (root.caffeineRestoring) return
         var state = root.caffeineActive ? "on" : "off"
         saveCaffeine.running = false
-        saveCaffeine.command = ["sh", "-c", "mkdir -p " + shellQuote(root.runtimeDir) + " && printf '%s\n' " + shellQuote(state) + " > " + shellQuote(root.caffeineStatePath)]
+        saveCaffeine.command = ["sh", "-c", "mkdir -p " + shellQuote(configHome + "/quickshell") + " && printf '%s\n' " + shellQuote(state) + " > " + shellQuote(root.caffeineStatePath)]
         saveCaffeine.running = true
     }
     onCaffeineActiveChanged: {
@@ -1855,8 +1855,8 @@ ShellRoot {
     Process { id: saveAccent; command: ["sh", "-c", "true"] }
     Process { id: saveCaffeine; command: ["sh", "-c", "true"] }
 
-    // Caffeine state lives for the login session: survives Quickshell reloads
-    // and restarts, clears on logout/reboot with XDG_RUNTIME_DIR.
+    // Caffeine state persists in config across Quickshell reloads,
+    // restarts and reboots.
     Process {
         id: loadCaffeine
         command: ["sh", "-c", "cat " + shellQuote(root.caffeineStatePath) + " 2>/dev/null"]
