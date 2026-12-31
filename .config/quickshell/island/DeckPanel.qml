@@ -15,7 +15,7 @@ PanelWindow {
     readonly property int padX: 20
     readonly property int padY: 18
     readonly property int innerH: panelH - 2 * padY
-    readonly property int bottomMargin: shellRoot.panelMargin
+    readonly property int bottomMargin: shellRoot.notchGap
     readonly property int sectionGap: 12
     readonly property string mono: "JetBrainsMono Nerd Font"
 
@@ -297,7 +297,11 @@ PanelWindow {
         Rectangle {
             id: shadowSource
             anchors.fill: panel
-            radius: panel.radius
+            radius: 0
+            topLeftRadius: panel.topLeftRadius
+            topRightRadius: panel.topRightRadius
+            bottomLeftRadius: 0
+            bottomRightRadius: 0
             color: "#000000"
             visible: false
         }
@@ -319,26 +323,51 @@ PanelWindow {
             id: panel
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: win.bottomMargin - (1 - win.reveal) * 28
+            anchors.bottomMargin: win.bottomMargin - (1 - win.reveal) * (height + 16)
             width: win.panelW
             height: win.panelH
-            opacity: win.reveal
+            opacity: Math.min(1, win.reveal * 2.2)
             scale: 0.96 + 0.04 * win.reveal
             transformOrigin: Item.Bottom
-            radius: 28
+            clip: true
+            radius: 0
+            topLeftRadius: 28
+            topRightRadius: 28
+            bottomLeftRadius: 0
+            bottomRightRadius: 0
             color: shellRoot.cSurface
-            border.width: 1
-            border.color: shellRoot.cAccentLine
 
             Rectangle {
                 anchors.fill: parent
-                radius: parent.radius
+                radius: 0
+                topLeftRadius: parent.topLeftRadius
+                topRightRadius: parent.topRightRadius
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.06) }
                     GradientStop { position: 0.34; color: Qt.rgba(1, 1, 1, 0) }
                     GradientStop { position: 0.78; color: Qt.rgba(0, 0, 0, 0) }
                     GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.12) }
                 }
+            }
+
+            // Outline shifted down and clipped at the screen edge, matching the notch:
+            // no border along the attached bottom edge, square bottom corners.
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: -12
+                radius: 0
+                topLeftRadius: parent.topLeftRadius
+                topRightRadius: parent.topRightRadius
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
+                color: "transparent"
+                border.width: 1
+                border.color: shellRoot.cAccentLine
             }
 
             // Swallow clicks inside the panel so only outside clicks dismiss it.
