@@ -295,6 +295,9 @@ ShellRoot {
     readonly property string sudoIcon: "󰒘"
     readonly property int compactBadgeGap: 5
     readonly property int compactIconSize: 12
+    // Solid glyphs (shield, bolt) render taller at the cup's font size; size them down
+    // so all compact icons read as the same visual height.
+    readonly property int compactSolidIconSize: 10
     readonly property int idleDimTimeout: powerAc ? 150 : 60
     readonly property int idleDpmsTimeout: powerAc ? 300 : 120
     readonly property int idleLockTimeout: powerAc ? 600 : 180
@@ -2306,7 +2309,7 @@ ShellRoot {
                             visible: root.passwordlessSudo
                             text: root.sudoIcon
                             color: root.cAccent
-                            font.pixelSize: root.compactIconSize
+                            font.pixelSize: root.compactSolidIconSize
                             font.family: "JetBrainsMono Nerd Font"
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -2328,7 +2331,7 @@ ShellRoot {
                         opacity: (!root.hoverExpanded && root.hasBattery && root.batteryCharging && !root.panelOpen && !root.osdMode) ? 1 : 0
                         text: ""
                         color: root.cSuccess
-                        font.pixelSize: root.compactIconSize
+                        font.pixelSize: root.compactSolidIconSize
                         font.family: "JetBrainsMono Nerd Font"
                         anchors.left: clockLabel.right
                         anchors.leftMargin: 6
